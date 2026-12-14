@@ -1,6 +1,7 @@
 let watchlist = [...DEFAULT_COMPANIES];
 let quotesStore = { ...DEMO_QUOTES_MAP };
-let seriesCache = {};
+let seriesCache = {}; // { [symbol]: { dates, prices, dailyReturns, ohlcv, stats, isReal, sourceLabel, lastPrice } }
+let indicesSeries = { ...FALLBACK_INDICES_30D };
 let allNews = [...DEMO_NEWS];
 let searchTimer = null;
 
@@ -21,39 +22,50 @@ function formatShortDate(isoDate, includeYear = true) {
     return includeYear ? `${mon} '${y.slice(2)}` : `${mon} ${parseInt(d, 10)}`;
 }
 
-function getApiKey() {
+function getFinnhubKey() {
     return document.getElementById('finnhubKey').value.trim() || localStorage.getItem('finnhub_api_key') || '';
 }
 
+function getTwelveDataKey() {
+    return document.getElementById('twelveDataKey').value.trim() || localStorage.getItem('twelvedata_api_key') || '';
+}
+
 function ensureSeries(symbol) {
+    if (seriesCache[symbol] && seriesCache[symbol].isReal) {
+        return seriesCache[symbol];
+    }
     const q = quotesStore[symbol];
     const currentPrice = q ? Number(q.current_price) : null;
     if (!seriesCache[symbol] || (currentPrice && seriesCache[symbol].lastPrice !== currentPrice)) {
-        const built = buildSeriesForSymbol(symbol, currentPrice);
+        const built = buildPlaceholderSeriesForSymbol(symbol, currentPrice);
         seriesCache[symbol] = { ...built, lastPrice: currentPrice };
     }
     return seriesCache[symbol];
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    const savedKey = localStorage.getItem('finnhub_api_key');
-    if (savedKey) {
-        document.getElementById('finnhubKey').value = savedKey;
-    }
+    const savedFh = localStorage.getItem('finnhub_api_key');
+    const savedTd = localStorage.getItem('twelvedata_api_key');
+    if (savedFh) document.getElementById('finnhubKey').value = savedFh;
+    if (savedTd) document.getElementById('twelveDataKey').value = savedTd;
 
     watchlist.forEach(c => ensureSeries(c.symbol));
     renderIndicesChart();
     refreshAllUI('ALL');
 
-    // API Key Connect button
+    // Connect & Sync button
     document.getElementById('saveKeyBtn').addEventListener('click', async () => {
-        const key = document.getElementById('finnhubKey').value.trim();
-        if (!key) {
-            alert('Please paste your Finnhub API key first.');
+        const fhKey = document.getElementById('finnhubKey').value.trim();
+        const tdKey = document.getElementById('twelveDataKey').value.trim();
+
+        if (!fhKey && !tdKey) {
+            alert('Enter at least one API key: a Finnhub API key (for search/quotes/news) and/or a Twelve Data API key (for real 1-year daily OHLCV history).');
             return;
         }
-        localStorage.setItem('finnhub_api_key', key);
-        await syncWatchlistWithFinnhub(key);
+        if (fhKey) localStorage.setItem('finnhub_api_key', fhKey);
+        if (tdKey) localStorage.setItem('twelvedata_api_key', tdKey);
+
+        await syncAllDataSources(fhKey, tdKey);
     });
 
     // Reset Watchlist button
@@ -61,14 +73,16 @@ document.addEventListener('DOMContentLoaded', () => {
         watchlist = [...DEFAULT_COMPANIES];
         quotesStore = { ...DEMO_QUOTES_MAP };
         seriesCache = {};
+        indicesSeries = { ...FALLBACK_INDICES_30D };
         allNews = [...DEMO_NEWS];
         watchlist.forEach(c => ensureSeries(c.symbol));
         document.getElementById('lastUpdated').textContent = 'Snapshot Data';
-        updateBanner('Reset to default watchlist with sample snapshot data.', false);
+        updateBanner('Reset to default watchlist with snapshot demo data.', false);
+        renderIndicesChart();
         refreshAllUI('ALL');
     });
 
-    // Search Input (Finnhub /search autocomplete)
+    // Search Input (Finnhub /search or Twelve Data /symbol_search)
     const searchInput = document.getElementById('stockSearchInput');
     const dropdown = document.getElementById('searchDropdown');
 
@@ -100,7 +114,6 @@ document.addEventListener('DOMContentLoaded', () => {
         await addStockFromInput();
     });
 
-    // Hide dropdown when clicking outside
     document.addEventListener('click', (e) => {
         if (!e.target.closest('.search-input-wrap')) {
             dropdown.classList.add('hidden');
@@ -108,11 +121,18 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Ticker Inspector dropdown
-    document.getElementById('tickerSelect').addEventListener('change', (e) => {
+    document.getElementById('tickerSelect').addEventListener('change', async (e) => {
         const val = e.target.value;
+        const tdKey = getTwelveDataKey();
+        if (val !== 'ALL' && tdKey && (!seriesCache[val] || !seriesCache[val].isReal)) {
+            updateBanner(`Fetching real 1-year daily OHLCV candles for ${val} from Twelve Data...`, true);
+            await fetchTwelveDataTimeSeries(val, tdKey);
+            updateBanner(`Loaded real 1-year daily OHLCV closes for ${val}.`, true);
+        }
         renderStockPriceChart(val);
         renderDailyReturnsChart(val === 'ALL' ? (watchlist[0]?.symbol || 'AAPL') : val);
         renderWatchlistChips(val);
+        renderSummaryTable();
     });
 
     // News filter dropdown
@@ -123,7 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function updateBanner(msg, isLive) {
     const banner = document.getElementById('statusBanner');
-    banner.textContent = msg;
+    banner.innerHTML = msg;
     if (isLive) {
         banner.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
         banner.style.borderColor = 'rgba(16, 185, 129, 0.3)';
@@ -135,13 +155,13 @@ function updateBanner(msg, isLive) {
     }
 }
 
-// Finnhub Symbol Search (/api/v1/search)
+// Symbol Search via Finnhub (/search) or Twelve Data (/symbol_search)
 async function performSymbolSearch(query) {
     const dropdown = document.getElementById('searchDropdown');
-    const apiKey = getApiKey();
+    const fhKey = getFinnhubKey();
+    const tdKey = getTwelveDataKey();
     const upperQ = query.toUpperCase();
 
-    // Instant local matches from watchlist & known tickers
     const localMatches = Object.values(quotesStore)
         .filter(q => q.symbol.includes(upperQ) || q.name.toUpperCase().includes(upperQ))
         .slice(0, 5)
@@ -151,49 +171,64 @@ async function performSymbolSearch(query) {
             type: 'Watchlist / Cached'
         }));
 
-    if (!apiKey) {
+    if (!fhKey && !tdKey) {
         dropdown.innerHTML = '';
         if (localMatches.length > 0) {
             renderDropdownItems(localMatches);
         } else {
-            dropdown.innerHTML = `<div class="dropdown-status">Enter a Finnhub API key in the top bar to search all global stocks via Finnhub, or press <strong>+ Add / Select Ticker</strong> to add <strong>${upperQ}</strong> directly.</div>`;
+            dropdown.innerHTML = `<div class="dropdown-status">Enter a Finnhub or Twelve Data API key above for live symbol search, or click <strong>+ Add / Select Ticker</strong> to add <strong>${escapeHtml(upperQ)}</strong> directly.</div>`;
         }
         dropdown.classList.remove('hidden');
         return;
     }
 
-    dropdown.innerHTML = `<div class="dropdown-status">Searching Finnhub for "${query}"...</div>`;
+    dropdown.innerHTML = `<div class="dropdown-status">Searching symbols for "${escapeHtml(query)}"...</div>`;
     dropdown.classList.remove('hidden');
 
     try {
-        const res = await fetch(`https://finnhub.io/api/v1/search?q=${encodeURIComponent(query)}&token=${encodeURIComponent(apiKey)}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const results = (data.result || [])
-            .filter(item => item.symbol && !item.symbol.includes(':'))
-            .slice(0, 8)
-            .map(item => ({
-                symbol: item.symbol,
-                description: item.description || item.symbol,
-                type: item.type || 'Equity'
-            }));
+        let results = [];
+        if (fhKey) {
+            const res = await fetch(`https://finnhub.io/api/v1/search?q=${encodeURIComponent(query)}&token=${encodeURIComponent(fhKey)}`);
+            if (!res.ok) throw new Error(`Finnhub HTTP ${res.status}`);
+            const data = await res.json();
+            results = (data.result || [])
+                .filter(item => item.symbol && !item.symbol.includes(':'))
+                .slice(0, 8)
+                .map(item => ({
+                    symbol: item.symbol,
+                    description: item.description || item.symbol,
+                    type: item.type || 'Equity'
+                }));
+        } else if (tdKey) {
+            const res = await fetch(`https://api.twelvedata.com/symbol_search?symbol=${encodeURIComponent(query)}&outputsize=8&apikey=${encodeURIComponent(tdKey)}`);
+            if (!res.ok) throw new Error(`Twelve Data HTTP ${res.status}`);
+            const data = await res.json();
+            results = (data.data || [])
+                .filter(item => item.country === 'United States' || item.exchange === 'NASDAQ' || item.exchange === 'NYSE')
+                .slice(0, 8)
+                .map(item => ({
+                    symbol: item.symbol,
+                    description: item.instrument_name || item.symbol,
+                    type: item.instrument_type || 'Stock'
+                }));
+        }
 
         if (results.length === 0) {
-            dropdown.innerHTML = `<div class="dropdown-status">No Finnhub matches found. You can still click <strong>+ Add / Select Ticker</strong> to add <strong>${upperQ}</strong>.</div>`;
+            dropdown.innerHTML = `<div class="dropdown-status">No matches found. Click <strong>+ Add / Select Ticker</strong> to add <strong>${escapeHtml(upperQ)}</strong> directly.</div>`;
         } else {
             renderDropdownItems(results);
         }
     } catch (err) {
-        dropdown.innerHTML = `<div class="dropdown-status">Search lookup error (${err.message}). Press <strong>+ Add / Select Ticker</strong> to add <strong>${upperQ}</strong> directly.</div>`;
+        dropdown.innerHTML = `<div class="dropdown-status">Search error (${escapeHtml(err.message)}). Click <strong>+ Add / Select Ticker</strong> to add <strong>${escapeHtml(upperQ)}</strong> directly.</div>`;
     }
 }
 
 function renderDropdownItems(items) {
     const dropdown = document.getElementById('searchDropdown');
     dropdown.innerHTML = items.map(item => `
-        <div class="dropdown-item" data-symbol="${item.symbol}" data-name="${escapeHtml(item.description)}">
+        <div class="dropdown-item" data-symbol="${escapeHtml(item.symbol)}" data-name="${escapeHtml(item.description)}">
             <div>
-                <span class="dropdown-symbol">${item.symbol}</span>
+                <span class="dropdown-symbol">${escapeHtml(item.symbol)}</span>
                 <span class="dropdown-desc">${escapeHtml(item.description)}</span>
             </div>
             <span class="dropdown-type">${escapeHtml(item.type)}</span>
@@ -218,7 +253,6 @@ async function addStockFromInput() {
         input.focus();
         return;
     }
-    // Extract symbol if user typed "AAPL - Apple"
     const symbol = raw.split(/\s+-\s+|\s+/)[0].replace(/[^A-Z0-9.-]/g, '');
     if (!symbol) return;
 
@@ -233,14 +267,21 @@ async function addOrSelectTicker(symbol, displayName) {
         watchlist.unshift({ symbol, name: displayName || symbol });
     }
 
-    const apiKey = getApiKey();
-    if (apiKey) {
-        updateBanner(`Fetching live Finnhub quote & news for ${symbol}...`, true);
-        await Promise.all([
-            fetchQuoteForSymbol(symbol, apiKey, displayName),
-            fetchNewsForSymbol(symbol, apiKey)
-        ]);
-        updateBanner(`Added & selected ${symbol} with live Finnhub data.`, true);
+    const fhKey = getFinnhubKey();
+    const tdKey = getTwelveDataKey();
+
+    if (fhKey || tdKey) {
+        updateBanner(`Fetching live data for ${symbol}...`, true);
+        const tasks = [];
+        if (fhKey) {
+            tasks.push(fetchQuoteForSymbol(symbol, fhKey, displayName));
+            tasks.push(fetchNewsForSymbol(symbol, fhKey));
+        }
+        if (tdKey) {
+            tasks.push(fetchTwelveDataTimeSeries(symbol, tdKey, displayName));
+        }
+        await Promise.all(tasks);
+        updateBanner(`Loaded ${symbol} (${tdKey ? 'real 1-yr Twelve Data OHLCV' : 'Finnhub quote/news'}).`, true);
     } else if (!quotesStore[symbol]) {
         const seedPrice = Number((50 + (hashSymbol(symbol) % 300) + 0.42).toFixed(2));
         const seedChange = Number((((hashSymbol(symbol + 'c') % 800) - 380) / 100).toFixed(2));
@@ -274,6 +315,116 @@ function removeTickerFromWatchlist(symbol) {
     refreshAllUI(nextSelected);
 }
 
+// Twelve Data Free Historical OHLCV Endpoint (/time_series?interval=1day&outputsize=252)
+async function fetchTwelveDataTimeSeries(symbol, apiKey, fallbackName = null) {
+    try {
+        const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=1day&outputsize=252&apikey=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        if (data.status === 'error' || !Array.isArray(data.values) || data.values.length < 2) {
+            console.warn(`Twelve Data error for ${symbol}:`, data.message || data);
+            return false;
+        }
+
+        // Twelve Data returns newest first -> reverse to chronological order
+        const chronological = [...data.values].reverse();
+        const dates = chronological.map(bar => bar.datetime.split(' ')[0]);
+        const prices = chronological.map(bar => Number(parseFloat(bar.close).toFixed(2)));
+        const ohlcv = chronological.map(bar => ({
+            date: bar.datetime.split(' ')[0],
+            open: parseFloat(bar.open),
+            high: parseFloat(bar.high),
+            low: parseFloat(bar.low),
+            close: parseFloat(bar.close),
+            volume: parseInt(bar.volume || '0', 10)
+        }));
+
+        const dailyReturns = prices.map((close, idx) => {
+            if (idx === 0) return 0;
+            const prev = prices[idx - 1];
+            return prev > 0 ? Number((((close - prev) / prev) * 100).toFixed(2)) : 0;
+        });
+
+        const latestBar = ohlcv[ohlcv.length - 1];
+        const prevBar = ohlcv[ohlcv.length - 2];
+
+        // If Finnhub quote wasn't fetched, populate quote card from latest real Twelve Data OHLCV bar
+        if (!quotesStore[symbol] || !getFinnhubKey()) {
+            const change = Number((latestBar.close - prevBar.close).toFixed(2));
+            const pct = prevBar.close > 0 ? Number(((change / prevBar.close) * 100).toFixed(2)) : 0;
+            quotesStore[symbol] = {
+                name: (fallbackName && fallbackName !== symbol) ? fallbackName : (quotesStore[symbol]?.name || symbol),
+                symbol,
+                current_price: latestBar.close,
+                change,
+                percentage_change: pct,
+                day_high: latestBar.high,
+                day_low: latestBar.low,
+                day_open_price: latestBar.open,
+                previous_close_price: prevBar.close
+            };
+            document.getElementById('lastUpdated').textContent = `Twelve Data EOD • ${latestBar.date}`;
+        }
+
+        seriesCache[symbol] = {
+            dates,
+            prices,
+            dailyReturns,
+            ohlcv,
+            stats: computeStatsFromSeries(symbol, prices, dailyReturns),
+            isReal: true,
+            sourceLabel: 'Twelve Data OHLCV',
+            lastPrice: latestBar.close
+        };
+
+        return true;
+    } catch (err) {
+        console.warn(`Twelve Data fetch failed for ${symbol}:`, err);
+        return false;
+    }
+}
+
+// Fetch real 30-day ETF proxies (DIA, QQQ, SPY) from Twelve Data when key is provided
+async function fetchTwelveDataIndices(apiKey) {
+    const proxies = [
+        { key: 'DOW', symbol: 'DIA' },
+        { key: 'Nasdaq', symbol: 'QQQ' },
+        { key: 'SP500', symbol: 'SPY' }
+    ];
+    try {
+        const responses = await Promise.all(
+            proxies.map(async p => {
+                const res = await fetch(`https://api.twelvedata.com/time_series?symbol=${p.symbol}&interval=1day&outputsize=22&apikey=${encodeURIComponent(apiKey)}`);
+                const data = await res.json();
+                if (!Array.isArray(data.values) || data.values.length < 2) return null;
+                const bars = [...data.values].reverse();
+                const base = parseFloat(bars[0].close);
+                return {
+                    key: p.key,
+                    dates: bars.map(b => b.datetime.split(' ')[0]),
+                    pctSeries: bars.map(b => Number((((parseFloat(b.close) - base) / base) * 100).toFixed(2)))
+                };
+            })
+        );
+
+        const valid = responses.filter(Boolean);
+        if (valid.length === 3) {
+            indicesSeries = {
+                dates: valid[0].dates,
+                DOW: valid.find(v => v.key === 'DOW').pctSeries,
+                Nasdaq: valid.find(v => v.key === 'Nasdaq').pctSeries,
+                SP500: valid.find(v => v.key === 'SP500').pctSeries,
+                isReal: true
+            };
+            renderIndicesChart();
+        }
+    } catch (err) {
+        console.warn('Indices fetch failed:', err);
+    }
+}
+
 async function fetchQuoteForSymbol(symbol, apiKey, fallbackName) {
     try {
         const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${encodeURIComponent(apiKey)}`);
@@ -292,7 +443,7 @@ async function fetchQuoteForSymbol(symbol, apiKey, fallbackName) {
                 day_open_price: data.o ?? data.c,
                 previous_close_price: data.pc ?? data.c
             };
-            document.getElementById('lastUpdated').textContent = `Live • ${new Date().toLocaleTimeString()}`;
+            document.getElementById('lastUpdated').textContent = `Finnhub Live • ${new Date().toLocaleTimeString()}`;
         }
     } catch (err) {
         console.warn(`Quote fetch failed for ${symbol}:`, err);
@@ -327,16 +478,42 @@ async function fetchNewsForSymbol(symbol, apiKey) {
     }
 }
 
-async function syncWatchlistWithFinnhub(apiKey) {
-    updateBanner(`Syncing ${watchlist.length} watchlist stocks with Finnhub...`, true);
-    await Promise.all(
-        watchlist.map(comp => Promise.all([
-            fetchQuoteForSymbol(comp.symbol, apiKey, comp.name),
-            fetchNewsForSymbol(comp.symbol, apiKey)
-        ]))
-    );
+// Syncs Finnhub quotes/news and Twelve Data 1-year OHLCV (respecting free tier 8 req/min limit)
+async function syncAllDataSources(fhKey, tdKey) {
+    updateBanner('Syncing watchlist data...', true);
+
+    if (fhKey) {
+        await Promise.all(
+            watchlist.map(comp => Promise.all([
+                fetchQuoteForSymbol(comp.symbol, fhKey, comp.name),
+                fetchNewsForSymbol(comp.symbol, fhKey)
+            ]))
+        );
+    }
+
+    if (tdKey) {
+        // Twelve Data free tier allows 8 credits/min -> fetch top 5 watchlist tickers immediately (plus indices if available)
+        const activeSel = document.getElementById('tickerSelect').value;
+        const prioritized = [...watchlist];
+        if (activeSel && activeSel !== 'ALL') {
+            const idx = prioritized.findIndex(c => c.symbol === activeSel);
+            if (idx > 0) {
+                const [picked] = prioritized.splice(idx, 1);
+                prioritized.unshift(picked);
+            }
+        }
+        const batch = prioritized.slice(0, 5);
+        updateBanner(`Fetching real 1-year daily OHLCV candles from Twelve Data for ${batch.map(b => b.symbol).join(', ')} (respecting 8 req/min free limit)...`, true);
+        await Promise.all(batch.map(comp => fetchTwelveDataTimeSeries(comp.symbol, tdKey, comp.name)));
+        await fetchTwelveDataIndices(tdKey);
+    }
+
     watchlist.forEach(comp => ensureSeries(comp.symbol));
-    updateBanner('Connected to Finnhub API! Watchlist quotes and news updated.', true);
+    const realCount = watchlist.filter(c => seriesCache[c.symbol]?.isReal).length;
+    updateBanner(
+        `Sync complete! ${fhKey ? 'Finnhub quotes/news updated. ' : ''}${tdKey ? `Real 1-year OHLCV loaded for ${realCount}/${watchlist.length} watchlist stocks (click any remaining ticker to load its OHLCV on demand).` : ''}`,
+        true
+    );
     refreshAllUI(document.getElementById('tickerSelect').value || 'ALL');
 }
 
@@ -359,7 +536,10 @@ function syncDropdowns(selectedTicker = 'ALL') {
 
     tickerSelect.innerHTML = `
         <option value="ALL">All Watchlist Tickers (1-Yr Normalized %)</option>
-        ${watchlist.map(c => `<option value="${c.symbol}">${c.symbol} - ${escapeHtml(c.name)}</option>`).join('')}
+        ${watchlist.map(c => {
+            const tag = seriesCache[c.symbol]?.isReal ? ' [Real OHLCV]' : ' [Placeholder]';
+            return `<option value="${c.symbol}">${c.symbol} - ${escapeHtml(c.name)}${tag}</option>`;
+        }).join('')}
     `;
     tickerSelect.value = (selectedTicker === 'ALL' || watchlist.some(c => c.symbol === selectedTicker))
         ? selectedTicker
@@ -378,9 +558,10 @@ function renderWatchlistChips(selectedTicker) {
     const container = document.getElementById('watchlistChips');
     container.innerHTML = watchlist.map(c => {
         const isSelected = selectedTicker === c.symbol;
+        const isReal = seriesCache[c.symbol]?.isReal;
         return `
-            <span class="chip ${isSelected ? 'selected' : ''}" data-symbol="${c.symbol}">
-                <span class="chip-label">${c.symbol}</span>
+            <span class="chip ${isSelected ? 'selected' : ''} ${isReal ? 'real-data' : ''}" data-symbol="${c.symbol}" title="${isReal ? 'Real Twelve Data OHLCV loaded' : 'Placeholder series (click to load real OHLCV if Twelve Data key is set)'}">
+                <span class="chip-label">${c.symbol}${isReal ? ' ✓' : ''}</span>
                 <button type="button" class="chip-remove" title="Remove ${c.symbol}" aria-label="Remove ${c.symbol}">×</button>
             </span>
         `;
@@ -388,11 +569,18 @@ function renderWatchlistChips(selectedTicker) {
 
     container.querySelectorAll('.chip').forEach(chip => {
         const sym = chip.getAttribute('data-symbol');
-        chip.querySelector('.chip-label').addEventListener('click', () => {
+        chip.querySelector('.chip-label').addEventListener('click', async () => {
+            const tdKey = getTwelveDataKey();
+            if (tdKey && (!seriesCache[sym] || !seriesCache[sym].isReal)) {
+                updateBanner(`Fetching real 1-year daily OHLCV candles for ${sym}...`, true);
+                await fetchTwelveDataTimeSeries(sym, tdKey);
+                updateBanner(`Loaded real 1-year daily OHLCV closes for ${sym}.`, true);
+            }
             document.getElementById('tickerSelect').value = sym;
             renderStockPriceChart(sym);
             renderDailyReturnsChart(sym);
             renderWatchlistChips(sym);
+            renderSummaryTable();
         });
         chip.querySelector('.chip-remove').addEventListener('click', (e) => {
             e.stopPropagation();
@@ -436,12 +624,19 @@ function renderQuotes() {
     }).join('');
 
     grid.querySelectorAll('.quote-card').forEach(card => {
-        card.addEventListener('click', () => {
+        card.addEventListener('click', async () => {
             const sym = card.getAttribute('data-symbol');
+            const tdKey = getTwelveDataKey();
+            if (tdKey && (!seriesCache[sym] || !seriesCache[sym].isReal)) {
+                updateBanner(`Fetching real 1-year daily OHLCV candles for ${sym}...`, true);
+                await fetchTwelveDataTimeSeries(sym, tdKey);
+                updateBanner(`Loaded real 1-year daily OHLCV closes for ${sym}.`, true);
+            }
             document.getElementById('tickerSelect').value = sym;
             renderStockPriceChart(sym);
             renderDailyReturnsChart(sym);
             renderWatchlistChips(sym);
+            renderSummaryTable();
             document.getElementById('historicalSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
     });
@@ -449,36 +644,48 @@ function renderQuotes() {
 
 function renderIndicesChart() {
     const ctx = document.getElementById('indicesChart').getContext('2d');
+    const badge = document.getElementById('indicesDataBadge');
     if (indicesChartInstance) indicesChartInstance.destroy();
+
+    if (indicesSeries.isReal) {
+        badge.textContent = 'Real Twelve Data 30-Day ETF Proxies (DIA • QQQ • SPY) • Unsmoothed';
+        badge.className = 'badge live';
+    } else {
+        badge.textContent = 'Simulated Placeholder • Connect Twelve Data Key for Real DIA/QQQ/SPY History';
+        badge.className = 'badge warning';
+    }
 
     indicesChartInstance = new Chart(ctx, {
         type: 'line',
         data: {
-            labels: INDICES_30D.dates,
+            labels: indicesSeries.dates,
             datasets: [
                 {
-                    label: 'DOW (^DJI) % Change',
-                    data: INDICES_30D.DOW,
+                    label: indicesSeries.isReal ? 'DOW Proxy (DIA) %' : 'DOW (^DJI) % [Placeholder]',
+                    data: indicesSeries.DOW,
                     borderColor: '#3b82f6',
-                    tension: 0.3,
-                    borderWidth: 2,
-                    pointRadius: 2
+                    tension: 0,
+                    borderWidth: 1.8,
+                    pointRadius: 1,
+                    pointHoverRadius: 4
                 },
                 {
-                    label: 'Nasdaq (^IXIC) % Change',
-                    data: INDICES_30D.Nasdaq,
+                    label: indicesSeries.isReal ? 'Nasdaq Proxy (QQQ) %' : 'Nasdaq (^IXIC) % [Placeholder]',
+                    data: indicesSeries.Nasdaq,
                     borderColor: '#10b981',
-                    tension: 0.3,
-                    borderWidth: 2,
-                    pointRadius: 2
+                    tension: 0,
+                    borderWidth: 1.8,
+                    pointRadius: 1,
+                    pointHoverRadius: 4
                 },
                 {
-                    label: 'S&P 500 (^GSPC) % Change',
-                    data: INDICES_30D.SP500,
+                    label: indicesSeries.isReal ? 'S&P 500 Proxy (SPY) %' : 'S&P 500 (^GSPC) % [Placeholder]',
+                    data: indicesSeries.SP500,
                     borderColor: '#f59e0b',
-                    tension: 0.3,
-                    borderWidth: 2,
-                    pointRadius: 2
+                    tension: 0,
+                    borderWidth: 1.8,
+                    pointRadius: 1,
+                    pointHoverRadius: 4
                 }
             ]
         },
@@ -523,45 +730,75 @@ function renderIndicesChart() {
 function renderStockPriceChart(selectedTicker) {
     const ctx = document.getElementById('stockPriceChart').getContext('2d');
     const titleEl = document.getElementById('priceChartTitle');
+    const badgeEl = document.getElementById('historySourceBadge');
     if (stockPriceChartInstance) stockPriceChartInstance.destroy();
 
     let datasets = [];
+    let chartLabels = FALLBACK_DATES;
+
     if (selectedTicker === 'ALL') {
-        titleEl.textContent = '1-Year Cumulative Return (%) — Active Watchlist';
+        const realCount = watchlist.filter(c => ensureSeries(c.symbol).isReal).length;
+        if (realCount === watchlist.length) {
+            badgeEl.textContent = 'Real Twelve Data 1-Yr Daily OHLCV • Unsmoothed (tension: 0)';
+            badgeEl.className = 'badge live';
+        } else if (realCount > 0) {
+            badgeEl.textContent = `Mixed: ${realCount} Real OHLCV + ${watchlist.length - realCount} Simulated Placeholder`;
+            badgeEl.className = 'badge warning';
+        } else {
+            badgeEl.textContent = 'Simulated Placeholder (Enter Twelve Data Key for Real OHLCV)';
+            badgeEl.className = 'badge warning';
+        }
+
+        // Use dates from the first real series if available, otherwise fallback dates
+        const primarySeries = ensureSeries(watchlist[0].symbol);
+        chartLabels = primarySeries.dates;
+        titleEl.textContent = '1-Year Cumulative Return (%) — Active Watchlist (Unsmoothed)';
+
         datasets = watchlist.map((comp, idx) => {
-            const raw = ensureSeries(comp.symbol).prices;
+            const s = ensureSeries(comp.symbol);
+            const raw = s.prices;
             const base = raw[0] || 1;
             const normalized = raw.map(p => Number((((p - base) / base) * 100).toFixed(2)));
             return {
-                label: comp.symbol,
+                label: s.isReal ? comp.symbol : `${comp.symbol} (Sim)`,
                 data: normalized,
                 borderColor: CHART_COLORS[idx % CHART_COLORS.length],
-                borderWidth: 1.75,
-                pointRadius: 0,
+                borderWidth: 1.6,
+                pointRadius: 1,
                 pointHoverRadius: 4,
-                tension: 0.2
+                tension: 0
             };
         });
     } else {
-        titleEl.textContent = `1-Year Historical Close Price — ${selectedTicker} ($ USD)`;
-        const raw = ensureSeries(selectedTicker).prices;
+        const s = ensureSeries(selectedTicker);
+        chartLabels = s.dates;
+        if (s.isReal) {
+            badgeEl.textContent = `Real Twelve Data 1-Yr Daily Close (${s.prices.length} trading days) • tension: 0`;
+            badgeEl.className = 'badge live';
+            titleEl.textContent = `1-Year Daily Close Price — ${selectedTicker} ($ USD)`;
+        } else {
+            badgeEl.textContent = `Simulated Placeholder for ${selectedTicker} (Connect Twelve Data Key for Real OHLCV)`;
+            badgeEl.className = 'badge warning';
+            titleEl.textContent = `1-Year Close Price — ${selectedTicker} [Simulated Placeholder]`;
+        }
+
         datasets = [{
-            label: `${selectedTicker} Close Price`,
-            data: raw,
-            borderColor: '#3b82f6',
-            backgroundColor: 'rgba(59, 130, 246, 0.14)',
+            label: s.isReal ? `${selectedTicker} Daily Close` : `${selectedTicker} Close (Simulated Placeholder)`,
+            data: s.prices,
+            borderColor: s.isReal ? '#10b981' : '#f59e0b',
+            backgroundColor: s.isReal ? 'rgba(16, 185, 129, 0.12)' : 'rgba(245, 158, 11, 0.12)',
             fill: true,
-            borderWidth: 2.2,
-            pointRadius: 0,
+            borderWidth: 1.8,
+            pointRadius: 1,
             pointHoverRadius: 4,
-            tension: 0.2
+            tension: 0
         }];
     }
 
     stockPriceChartInstance = new Chart(ctx, {
         type: 'line',
         data: {
-            labels: ONE_YEAR_DATES,
+            labels: chartLabels,
             datasets
         },
         options: {
@@ -584,9 +821,15 @@ function renderStockPriceChart(selectedTicker) {
                         title: items => `Date: ${items[0].label}`,
                         label: ctx => {
                             const val = ctx.parsed.y;
-                            return selectedTicker === 'ALL'
-                                ? `${ctx.dataset.label}: ${val >= 0 ? '+' : ''}${val.toFixed(1)}%`
-                                : `${ctx.dataset.label}: $${val.toFixed(2)}`;
+                            if (selectedTicker === 'ALL') {
+                                return `${ctx.dataset.label}: ${val >= 0 ? '+' : ''}${val.toFixed(2)}%`;
+                            }
+                            const s = ensureSeries(selectedTicker);
+                            const bar = s.ohlcv ? s.ohlcv[ctx.dataIndex] : null;
+                            if (bar) {
+                                return `${selectedTicker} Close: $${bar.close.toFixed(2)} (O: $${bar.open.toFixed(2)} H: $${bar.high.toFixed(2)} L: $${bar.low.toFixed(2)})`;
+                            }
+                            return `${ctx.dataset.label}: $${val.toFixed(2)}`;
                         }
                     }
                 }
@@ -624,14 +867,17 @@ function renderStockPriceChart(selectedTicker) {
 
 function renderDailyReturnsChart(ticker) {
     const ctx = document.getElementById('dailyReturnsChart').getContext('2d');
-    document.getElementById('returnsChartTitle').textContent = `1-Year Daily Returns (%) — ${ticker}`;
+    const s = ensureSeries(ticker);
+    document.getElementById('returnsChartTitle').textContent = s.isReal
+        ? `1-Year Daily Returns (%) — ${ticker} (Real Close-to-Close)`
+        : `1-Year Daily Returns (%) — ${ticker} [Simulated Placeholder]`;
     if (dailyReturnsChartInstance) dailyReturnsChartInstance.destroy();
 
-    const rets = ensureSeries(ticker).dailyReturns;
+    const rets = s.dailyReturns;
     dailyReturnsChartInstance = new Chart(ctx, {
         type: 'bar',
         data: {
-            labels: ONE_YEAR_DATES,
+            labels: s.dates,
             datasets: [{
                 label: `${ticker} Daily Return`,
                 data: rets,
@@ -684,13 +930,20 @@ function renderDailyReturnsChart(ticker) {
 
 function renderSummaryTable() {
     const tbody = document.querySelector('#summaryTable tbody');
+    const realCount = watchlist.filter(c => ensureSeries(c.symbol).isReal).length;
+    document.getElementById('statsSourceNote').textContent = realCount > 0
+        ? `${realCount} of ${watchlist.length} tickers computed from real Twelve Data daily closes`
+        : 'Showing simulated placeholder stats (enter Twelve Data key above for real historical stats)';
+
     tbody.innerHTML = watchlist.map(comp => {
-        const row = ensureSeries(comp.symbol).stats;
+        const s = ensureSeries(comp.symbol);
+        const row = s.stats;
         const meanSign = row.mean >= 0 ? '+' : '';
         const maxSign = row.max >= 0 ? '+' : '';
         return `
             <tr>
                 <td><strong>${row.ticker}</strong></td>
+                <td><span class="source-pill ${s.isReal ? 'real' : 'sim'}">${s.sourceLabel}</span></td>
                 <td class="${row.mean >= 0 ? 'positive' : 'negative'}">${meanSign}${(row.mean * 100).toFixed(4)}%</td>
                 <td>${(row.std * 100).toFixed(2)}%</td>
                 <td class="negative">${(row.min * 100).toFixed(2)}%</td>

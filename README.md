@@ -1,11 +1,11 @@
 # Market & Tech Stock Dashboard (GitHub Pages Ready)
 
-Static web application for **GitHub Pages** with dynamic Finnhub stock search, custom watchlists, 1-year readable charts, and company news.
+Static web application for **GitHub Pages** combining **Finnhub** (symbol search, real-time quotes, company news) with **Twelve Data** (real 1-year daily OHLCV candles) and unsmoothed **Chart.js** visualizations (`tension: 0`, `pointRadius: 1`).
 
-## What's New in v3
-- **Dynamic Stock Search & Watchlist Builder**: Search any ticker or company name via Finnhub's `/api/v1/search` endpoint as you type, click a result or press **+ Add / Select Ticker**, click any watchlist chip or quote card to inspect its charts, or click `×` to remove symbols.
-- **Live Finnhub Quotes & News**: Paste your Finnhub API key and click **Connect API** to fetch `/api/v1/quote` and `/api/v1/company-news` for every stock in your watchlist.
-- **1-Year Readable Charts**: Preserves the 1-year window (`Dec 2025 – Dec 2026`), fixed chart heights (`330px` / `250px`), and non-overlapping date/value axes.
+## What's New in v4
+- **Real 1-Year Daily OHLCV Integration (`Twelve Data /time_series`)**: Enter a free Twelve Data API key (`interval=1day&outputsize=252`) to pull actual daily Open, High, Low, Close, and Volume history for your watchlist stocks—and real 30-day ETF index proxies (`DIA`, `QQQ`, `SPY`).
+- **Unsmoothed Chart Rendering (`tension: 0`, `pointRadius: 1`)**: Disabled cubic spline curve smoothing across all line charts so real daily price gaps, earnings jumps, and sharp market moves render accurately.
+- **Explicit Data Provenance Labels**: Clearly flags whether each ticker's historical series and return statistics are computed from **Real Twelve Data OHLCV** or **Simulated Placeholder** data when no key is entered.
 
 ## How to Deploy to GitHub Pages
 1. Extract this `.zip` archive.

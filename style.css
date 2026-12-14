@@ -8,6 +8,7 @@
     --accent-hover: #2563eb;
     --positive: #10b981;
     --negative: #ef4444;
+    --warning: #f59e0b;
     --badge-bg: #334155;
 }
 
@@ -70,10 +71,14 @@ input[type="password"], input[type="text"], select {
     background-color: var(--bg-color);
     border: 1px solid var(--card-border);
     color: var(--text-primary);
-    padding: 8px 12px;
+    padding: 8px 11px;
     border-radius: 6px;
-    font-size: 0.85rem;
+    font-size: 0.83rem;
     outline: none;
+}
+
+input[type="password"] {
+    width: 225px;
 }
 
 input[type="password"]:focus, input[type="text"]:focus, select:focus {
@@ -84,7 +89,7 @@ input[type="password"]:focus, input[type="text"]:focus, select:focus {
     padding: 8px 14px;
     border: none;
     border-radius: 6px;
-    font-size: 0.85rem;
+    font-size: 0.84rem;
     font-weight: 600;
     cursor: pointer;
     transition: background-color 0.2s;
@@ -280,6 +285,10 @@ input[type="password"]:focus, input[type="text"]:focus, select:focus {
     color: #93c5fd;
 }
 
+.chip.real-data {
+    border-color: rgba(16, 185, 129, 0.55);
+}
+
 .chip-remove {
     background: none;
     border: none;
@@ -308,6 +317,13 @@ input[type="password"]:focus, input[type="text"]:focus, select:focus {
     gap: 10px;
 }
 
+.title-with-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
 h2 {
     font-size: 1.15rem;
     font-weight: 600;
@@ -325,8 +341,20 @@ h3 {
     color: var(--text-secondary);
     padding: 3px 10px;
     border-radius: 999px;
-    font-size: 0.75rem;
+    font-size: 0.74rem;
     font-weight: 600;
+}
+
+.badge.warning {
+    background-color: rgba(245, 158, 11, 0.16);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.badge.live {
+    background-color: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+    border: 1px solid rgba(16, 185, 129, 0.35);
 }
 
 .controls {
@@ -453,6 +481,24 @@ h3 {
 }
 
 /* Table */
+.table-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.table-header-row h3 {
+    margin-bottom: 0;
+}
+
+.table-note {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+}
+
 .table-responsive {
     overflow-x: auto;
 }
@@ -477,6 +523,24 @@ th {
 
 tr:hover td {
     background-color: rgba(51, 65, 85, 0.3);
+}
+
+.source-pill {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.source-pill.real {
+    background-color: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+}
+
+.source-pill.sim {
+    background-color: rgba(245, 158, 11, 0.16);
+    color: #fbbf24;
 }
 
 /* News Grid */

@@ -12,16 +12,17 @@
         <div class="container header-content">
             <div>
                 <h1>Market & Tech Stock Dashboard</h1>
-                <p class="subtitle">Search any stock ticker via Finnhub, track quotes, inspect 1-year trends & read news</p>
+                <p class="subtitle">Finnhub search/quotes/news + Twelve Data real 1-year daily OHLCV history (unsmoothed)</p>
             </div>
             <div class="api-controls">
-                <input type="password" id="finnhubKey" placeholder="Finnhub API Key (for search & live data)" title="Enter your Finnhub API key to search any ticker and load live quotes/news">
-                <button id="saveKeyBtn" class="btn primary">Connect API</button>
+                <input type="password" id="finnhubKey" placeholder="Finnhub Key (Search, Quotes, News)" title="Finnhub API key for symbol search, quotes, and news">
+                <input type="password" id="twelveDataKey" placeholder="Twelve Data Key (Real 1-Yr OHLCV)" title="Twelve Data free API key for real 1-year daily OHLCV candles">
+                <button id="saveKeyBtn" class="btn primary">Connect & Sync</button>
                 <button id="demoBtn" class="btn secondary">Reset Watchlist</button>
             </div>
         </div>
         <div id="statusBanner" class="status-banner">
-            Watchlist loaded with sample snapshot data. Enter a Finnhub API key above to search any stock and pull live quotes & news.
+            Showing snapshot demo data. Enter a <strong>Finnhub</strong> key (quotes/news/search) and/or a free <strong>Twelve Data</strong> key (real 1-year daily OHLCV closes) above.
         </div>
     </header>
 
@@ -32,7 +33,7 @@
                 <div class="search-header">
                     <div>
                         <h2>Search & Add Any Stock</h2>
-                        <p class="hint">Type a ticker or company name (e.g., <strong>AMD</strong>, <strong>COIN</strong>, <strong>SHOP</strong>, <strong>COST</strong>, <strong>ARM</strong>) to search Finnhub's symbol directory or add directly.</p>
+                        <p class="hint">Type a ticker or company name (e.g., <strong>AMD</strong>, <strong>COIN</strong>, <strong>SHOP</strong>, <strong>COST</strong>, <strong>ARM</strong>) to search or add directly to your watchlist.</p>
                     </div>
                     <div class="watchlist-count" id="watchlistCount">11 stocks in watchlist</div>
                 </div>
@@ -67,7 +68,7 @@
         <section class="dashboard-section">
             <div class="section-header">
                 <h2>2. Major Market Indices (30-Day Trend)</h2>
-                <span class="badge">DOW • NASDAQ • S&P 500</span>
+                <span class="badge" id="indicesDataBadge">Simulated Placeholder • Connect Twelve Data Key for Real ETF/Index History</span>
             </div>
             <div class="card chart-card compact-chart">
                 <div class="chart-wrapper">
@@ -79,7 +80,10 @@
         <!-- Section 3: Historical Stock Prices & Daily Returns (Past 1 Year) -->
         <section class="dashboard-section" id="historicalSection">
             <div class="section-header">
-                <h2>3. Past 1-Year Stock Prices & Daily Returns</h2>
+                <div class="title-with-badge">
+                    <h2>3. Past 1-Year Stock Prices & Daily Returns</h2>
+                    <span class="badge warning" id="historySourceBadge">Simulated Placeholder (Enter Twelve Data Key for Real OHLCV)</span>
+                </div>
                 <div class="controls">
                     <label for="tickerSelect">Inspect Ticker:</label>
                     <select id="tickerSelect">
@@ -105,12 +109,16 @@
 
             <!-- Summary Statistics Table -->
             <div class="card table-card">
-                <h3>Daily Returns Summary Statistics</h3>
+                <div class="table-header-row">
+                    <h3>Daily Returns Summary Statistics (Computed from Active Series)</h3>
+                    <span class="table-note" id="statsSourceNote">Source: Simulated Placeholder Series</span>
+                </div>
                 <div class="table-responsive">
                     <table id="summaryTable">
                         <thead>
                             <tr>
                                 <th>Ticker</th>
+                                <th>Data Source</th>
                                 <th>Mean Daily Return</th>
                                 <th>Std Dev (Volatility)</th>
                                 <th>Min Daily Return</th>
@@ -144,7 +152,7 @@
 
     <footer>
         <div class="container">
-            <p>Converted from Python Jupyter Notebook to Static Web App for GitHub Pages • Powered by Finnhub API & Chart.js</p>
+            <p>Static Web App for GitHub Pages • Finnhub REST API + Twelve Data OHLCV Time Series + Chart.js (tension: 0)</p>
         </div>
     </footer>
 

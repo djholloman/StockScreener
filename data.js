@@ -157,7 +157,7 @@ function hashSymbol(str) {
     return Math.abs(h) % 2147483646 + 1;
 }
 
-function getOneYearDates() {
+function getFallbackDates() {
     const dates = [];
     const end = new Date('2026-12-13T12:00:00');
     const start = new Date('2025-12-13T12:00:00');
@@ -172,10 +172,23 @@ function getOneYearDates() {
     return dates;
 }
 
-const ONE_YEAR_DATES = getOneYearDates();
+const FALLBACK_DATES = getFallbackDates();
 
-// Generate 1-year series for any symbol (using real quote if fetched, or deterministic fallback)
-function buildSeriesForSymbol(symbol, endPriceOverride = null) {
+function computeStatsFromSeries(symbol, closes, dailyReturnsPct) {
+    const validRets = dailyReturnsPct.slice(1).map(r => r / 100);
+    if (validRets.length === 0) {
+        return { ticker: symbol, mean: 0, std: 0, min: 0, max: 0 };
+    }
+    const mean = validRets.reduce((a, b) => a + b, 0) / validRets.length;
+    const variance = validRets.reduce((acc, r) => acc + Math.pow(r - mean, 2), 0) / validRets.length;
+    const std = Math.sqrt(variance);
+    const min = Math.min(...validRets);
+    const max = Math.max(...validRets);
+    return { ticker: symbol, mean, std, min, max };
+}
+
+// Builds a clearly flagged placeholder series ONLY when real Twelve Data OHLCV hasn't been fetched yet
+function buildPlaceholderSeriesForSymbol(symbol, endPriceOverride = null) {
     const knownQuote = DEMO_QUOTES_MAP[symbol];
     const endPrice = endPriceOverride || (knownQuote ? knownQuote.current_price : (45 + (hashSymbol(symbol) % 320)));
     const knownStat = SUMMARY_STATS_MAP[symbol];
@@ -194,15 +207,14 @@ function buildSeriesForSymbol(symbol, endPriceOverride = null) {
         return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
     }
 
-    const n = ONE_YEAR_DATES.length;
+    const n = FALLBACK_DATES.length;
     const series = new Array(n);
     const rets = new Array(n);
     series[n - 1] = Number(endPrice);
     rets[0] = 0;
 
     for (let i = n - 2; i >= 0; i--) {
-        const z = Math.max(-2.6, Math.min(2.6, randNormal()));
-        const r = mean + z * std;
+        const r = mean + randNormal() * std;
         series[i] = Math.max(5, series[i + 1] / (1 + r));
     }
     for (let i = 1; i < n; i++) {
@@ -211,17 +223,18 @@ function buildSeriesForSymbol(symbol, endPriceOverride = null) {
 
     const cleanPrices = series.map(p => Number(p.toFixed(2)));
     const cleanRets = rets.map(r => Number(r.toFixed(2)));
-    const minRet = knownStat ? knownStat.min : Math.min(...cleanRets.slice(1)) / 100;
-    const maxRet = knownStat ? knownStat.max : Math.max(...cleanRets.slice(1)) / 100;
 
     return {
+        dates: [...FALLBACK_DATES],
         prices: cleanPrices,
         dailyReturns: cleanRets,
-        stats: { ticker: symbol, mean, std, min: minRet, max: maxRet }
+        stats: computeStatsFromSeries(symbol, cleanPrices, cleanRets),
+        isReal: false,
+        sourceLabel: 'Simulated Placeholder'
     };
 }
 
-function getIndices30Day() {
+function getFallbackIndices30Day() {
     const indexDates = [];
     const d30 = new Date('2026-11-13T12:00:00');
     for (let i = 0; i < 30; i++) {
@@ -234,8 +247,9 @@ function getIndices30Day() {
         dates: indexDates,
         DOW: indexDates.map((_, i) => Number((0.25 * Math.sin(i / 2) + (i * 0.08)).toFixed(2))),
         Nasdaq: indexDates.map((_, i) => Number((0.45 * Math.cos(i / 2) + (i * 0.12) - 0.3).toFixed(2))),
-        SP500: indexDates.map((_, i) => Number((0.30 * Math.sin(i / 2.2) + (i * 0.10) - 0.1).toFixed(2)))
+        SP500: indexDates.map((_, i) => Number((0.30 * Math.sin(i / 2.2) + (i * 0.10) - 0.1).toFixed(2))),
+        isReal: false
     };
 }
 
-const INDICES_30D = getIndices30Day();
+const FALLBACK_INDICES_30D = getFallbackIndices30Day();
