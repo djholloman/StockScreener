@@ -1,13 +1,10 @@
 let watchlist = [...DEFAULT_COMPANIES];
 let quotesStore = { ...DEMO_QUOTES_MAP };
-let seriesCache = {}; // { [symbol]: { dates, prices, dailyReturns, ohlcv, stats, isReal, sourceLabel, lastPrice, maxOutputsize } }
+let seriesCache = {}; // { [symbol]: { dates, prices, dailyReturns, ohlcv, stats, isReal, sourceLabel, lastPrice } }
 let indicesSeries = { ...FALLBACK_INDICES_30D };
 let allNews = [...DEMO_NEWS];
 let searchTimer = null;
 let isSyncing = false;
-
-let priceTimeframe = '1Y';
-let returnsTimeframe = '1Y';
 
 let indicesChartInstance = null;
 let stockPriceChartInstance = null;
@@ -18,9 +15,9 @@ const CHART_COLORS = [
     '#ec4899', '#06b6d4', '#84cc16', '#f97316', '#6366f1', '#14b8a6'
 ];
 
-const SERIES_STORAGE_KEY = 'stock_dashboard_real_series_v2';
-const QUOTES_STORAGE_KEY = 'stock_dashboard_live_quotes_v2';
-const WATCHLIST_STORAGE_KEY = 'stock_dashboard_watchlist_v2';
+const SERIES_STORAGE_KEY = 'stock_dashboard_real_series_v1';
+const QUOTES_STORAGE_KEY = 'stock_dashboard_live_quotes_v1';
+const WATCHLIST_STORAGE_KEY = 'stock_dashboard_watchlist_v1';
 
 function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
@@ -31,7 +28,7 @@ function formatShortDate(isoDate, includeYear = true) {
     const [y, m, d] = isoDate.split('-');
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const mon = months[parseInt(m, 10) - 1] || m;
-    return includeYear ? `${mon} ${parseInt(d, 10)}, '${y.slice(2)}` : `${mon} ${parseInt(d, 10)}`;
+    return includeYear ? `${mon} '${y.slice(2)}` : `${mon} ${parseInt(d, 10)}`;
 }
 
 function getFinnhubKey() {
@@ -40,12 +37,6 @@ function getFinnhubKey() {
 
 function getTwelveDataKey() {
     return document.getElementById('twelveDataKey').value.trim() || localStorage.getItem('twelvedata_api_key') || '';
-}
-
-function getRequiredOutputsize() {
-    const pSize = TIMEFRAME_META[priceTimeframe]?.outputsize || 252;
-    const rSize = TIMEFRAME_META[returnsTimeframe]?.outputsize || 252;
-    return Math.max(252, pSize, rSize);
 }
 
 function persistCacheToStorage() {
@@ -81,6 +72,7 @@ function loadCacheFromStorage() {
 
         const savedSeriesPayload = JSON.parse(localStorage.getItem(SERIES_STORAGE_KEY) || 'null');
         if (savedSeriesPayload && savedSeriesPayload.series) {
+            // Reuse cached real series within 6 hours so repeat loads don't burn API credits
             const ageHours = (Date.now() - (savedSeriesPayload.savedAt || 0)) / 3600000;
             if (ageHours < 6) {
                 Object.assign(seriesCache, savedSeriesPayload.series);
@@ -99,14 +91,9 @@ function ensureSeries(symbol) {
     const currentPrice = q ? Number(q.current_price) : null;
     if (!seriesCache[symbol] || (currentPrice && seriesCache[symbol].lastPrice !== currentPrice)) {
         const built = buildPlaceholderSeriesForSymbol(symbol, currentPrice);
-        seriesCache[symbol] = { ...built, lastPrice: currentPrice, maxOutputsize: FALLBACK_DATES_10Y.length };
+        seriesCache[symbol] = { ...built, lastPrice: currentPrice };
     }
     return seriesCache[symbol];
-}
-
-function getSlicedSeries(symbol, timeframe) {
-    const full = ensureSeries(symbol);
-    return sliceSeriesByTimeframe(full, timeframe, quotesStore[symbol] || null);
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -120,6 +107,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderIndicesChart();
     refreshAllUI('ALL');
 
+    // Auto-sync on load if keys are already saved
     if (savedFh || savedTd) {
         await syncAllDataSources(savedFh || '', savedTd || '', false);
     }
@@ -130,7 +118,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const tdKey = document.getElementById('twelveDataKey').value.trim();
 
         if (!fhKey && !tdKey) {
-            alert('Enter at least one API key: a Finnhub API key (for search/quotes/news) and/or a Twelve Data API key (for daily OHLCV history).');
+            alert('Enter at least one API key: a Finnhub API key (for search/quotes/news) and/or a Twelve Data API key (for real 1-year daily OHLCV history).');
             return;
         }
         if (fhKey) localStorage.setItem('finnhub_api_key', fhKey);
@@ -162,7 +150,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
-    // Search Input
+    // Search Input (Finnhub /search or Twelve Data /symbol_search)
     const searchInput = document.getElementById('stockSearchInput');
     const dropdown = document.getElementById('searchDropdown');
 
@@ -204,12 +192,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('tickerSelect').addEventListener('change', async (e) => {
         const val = e.target.value;
         const tdKey = getTwelveDataKey();
-        const neededSize = getRequiredOutputsize();
-        if (val !== 'ALL' && tdKey && (!seriesCache[val]?.isReal || (seriesCache[val]?.maxOutputsize || 0) < neededSize)) {
-            updateBanner(`Fetching daily OHLCV history (${TIMEFRAME_META[priceTimeframe]?.label || '1 Year'}) for ${val}...`, true);
-            await fetchTwelveDataTimeSeries(val, tdKey, null, neededSize);
+        if (val !== 'ALL' && tdKey && (!seriesCache[val] || !seriesCache[val].isReal)) {
+            updateBanner(`Fetching real 1-year daily OHLCV candles for ${val} from Twelve Data...`, true);
+            await fetchTwelveDataTimeSeries(val, tdKey);
             persistCacheToStorage();
-            updateBanner(`Loaded daily OHLCV history for ${val}.`, true);
+            updateBanner(`Loaded real 1-year daily OHLCV closes for ${val}.`, true);
         }
         renderStockPriceChart(val);
         renderDailyReturnsChart(val === 'ALL' ? (watchlist[0]?.symbol || 'AAPL') : val);
@@ -217,47 +204,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderSummaryTable();
     });
 
-    // Timeframe dropdown for Daily Close Price section
-    document.getElementById('priceRangeSelect').addEventListener('change', async (e) => {
-        priceTimeframe = e.target.value;
-        await handleTimeframeChange('price');
-    });
-
-    // Timeframe dropdown for Daily Returns section
-    document.getElementById('returnsRangeSelect').addEventListener('change', async (e) => {
-        returnsTimeframe = e.target.value;
-        await handleTimeframeChange('returns');
-    });
-
     // News filter dropdown
     document.getElementById('newsFilter').addEventListener('change', () => {
         renderFilteredNews();
     });
 });
-
-async function handleTimeframeChange(sourceSection) {
-    const selectedTicker = document.getElementById('tickerSelect').value || 'ALL';
-    const tdKey = getTwelveDataKey();
-    const neededSize = getRequiredOutputsize();
-
-    // If user selected 5Y or 10Y and has a Twelve Data key, fetch deeper history for the inspected ticker
-    if (tdKey && neededSize > 260 && selectedTicker !== 'ALL') {
-        const cached = seriesCache[selectedTicker];
-        if (!cached?.isReal || (cached.maxOutputsize || 0) < neededSize) {
-            const tfLabel = sourceSection === 'price'
-                ? TIMEFRAME_META[priceTimeframe]?.label
-                : TIMEFRAME_META[returnsTimeframe]?.label;
-            updateBanner(`Fetching ${tfLabel} daily OHLCV history for ${selectedTicker} from Twelve Data...`, true);
-            await fetchTwelveDataTimeSeries(selectedTicker, tdKey, null, neededSize);
-            persistCacheToStorage();
-            updateBanner(`Updated ${selectedTicker} to ${tfLabel} daily history.`, true);
-        }
-    }
-
-    renderStockPriceChart(selectedTicker);
-    renderDailyReturnsChart(selectedTicker === 'ALL' ? (watchlist[0]?.symbol || 'AAPL') : selectedTicker);
-    renderSummaryTable();
-}
 
 function updateBanner(msg, isLive) {
     const banner = document.getElementById('statusBanner');
@@ -273,6 +224,7 @@ function updateBanner(msg, isLive) {
     }
 }
 
+// Symbol Search via Finnhub (/search) or Twelve Data (/symbol_search)
 async function performSymbolSearch(query) {
     const dropdown = document.getElementById('searchDropdown');
     const fhKey = getFinnhubKey();
@@ -386,22 +338,21 @@ async function addOrSelectTicker(symbol, displayName) {
 
     const fhKey = getFinnhubKey();
     const tdKey = getTwelveDataKey();
-    const neededSize = getRequiredOutputsize();
 
     if (fhKey || tdKey) {
-        updateBanner(`Syncing live quote, news, and daily OHLCV history for ${symbol}...`, true);
+        updateBanner(`Syncing live quote, news, and real 1-year OHLCV history for ${symbol}...`, true);
         const tasks = [];
         if (fhKey) {
             tasks.push(fetchQuoteForSymbol(symbol, fhKey, displayName));
             tasks.push(fetchNewsForSymbol(symbol, fhKey));
         }
         if (tdKey) {
-            tasks.push(fetchTwelveDataTimeSeries(symbol, tdKey, displayName, neededSize));
+            tasks.push(fetchTwelveDataTimeSeries(symbol, tdKey, displayName));
         }
         await Promise.all(tasks);
         persistCacheToStorage();
         const realCount = watchlist.filter(c => seriesCache[c.symbol]?.isReal).length;
-        updateBanner(`Synced ${symbol} (${realCount}/${watchlist.length} watchlist stocks using real daily OHLCV data).`, true);
+        updateBanner(`Synced ${symbol} (${realCount}/${watchlist.length} watchlist stocks using real 1-year OHLCV data).`, true);
     } else if (!quotesStore[symbol]) {
         const seedPrice = Number((50 + (hashSymbol(symbol) % 300) + 0.42).toFixed(2));
         const seedChange = Number((((hashSymbol(symbol + 'c') % 800) - 380) / 100).toFixed(2));
@@ -438,20 +389,16 @@ function removeTickerFromWatchlist(symbol) {
     refreshAllUI(nextSelected);
 }
 
-async function fetchTwelveDataTimeSeries(symbol, apiKey, fallbackName = null, outputsize = 252) {
+// Twelve Data Free Historical OHLCV Endpoint (/time_series?interval=1day&outputsize=252)
+async function fetchTwelveDataTimeSeries(symbol, apiKey, fallbackName = null) {
     try {
-        const safeSize = Math.min(5000, Math.max(252, outputsize));
-        const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=1day&outputsize=${safeSize}&apikey=${encodeURIComponent(apiKey)}`;
+        const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=1day&outputsize=252&apikey=${encodeURIComponent(apiKey)}`;
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
 
         if (data.status === 'error' || !Array.isArray(data.values) || data.values.length < 2) {
-            return {
-                ok: false,
-                rateLimited: (data.code === 429 || String(data.message || '').toLowerCase().includes('credits')),
-                message: data.message || 'No values'
-            };
+            return { ok: false, rateLimited: (data.code === 429 || String(data.message || '').toLowerCase().includes('credits')), message: data.message || 'No values' };
         }
 
         const chronological = [...data.values].reverse();
@@ -475,6 +422,7 @@ async function fetchTwelveDataTimeSeries(symbol, apiKey, fallbackName = null, ou
         const latestBar = ohlcv[ohlcv.length - 1];
         const prevBar = ohlcv[ohlcv.length - 2];
 
+        // If Finnhub quote wasn't fetched, populate quote card from latest real Twelve Data OHLCV bar
         if (!quotesStore[symbol] || !quotesStore[symbol].isLive) {
             const change = Number((latestBar.close - prevBar.close).toFixed(2));
             const pct = prevBar.close > 0 ? Number(((change / prevBar.close) * 100).toFixed(2)) : 0;
@@ -498,11 +446,10 @@ async function fetchTwelveDataTimeSeries(symbol, apiKey, fallbackName = null, ou
             prices,
             dailyReturns,
             ohlcv,
-            stats: computeStatsFromReturns(symbol, dailyReturns),
+            stats: computeStatsFromSeries(symbol, prices, dailyReturns),
             isReal: true,
             sourceLabel: 'Twelve Data OHLCV',
-            lastPrice: latestBar.close,
-            maxOutputsize: prices.length
+            lastPrice: latestBar.close
         };
 
         return { ok: true, rateLimited: false };
@@ -512,6 +459,7 @@ async function fetchTwelveDataTimeSeries(symbol, apiKey, fallbackName = null, ou
     }
 }
 
+// Fetch real 30-day ETF proxies (DIA, QQQ, SPY) from Twelve Data
 async function fetchTwelveDataIndices(apiKey) {
     const proxies = [
         { key: 'DOW', symbol: 'DIA' },
@@ -616,6 +564,7 @@ async function fetchNewsForSymbol(symbol, apiKey) {
     }
 }
 
+// Full-Watchlist Sync: syncs ALL selected stocks (quotes, news, AND real 1-year OHLCV) with automatic rate-limit handling
 async function syncAllDataSources(fhKey, tdKey, forceRefresh = false) {
     if (isSyncing) return;
     isSyncing = true;
@@ -624,6 +573,7 @@ async function syncAllDataSources(fhKey, tdKey, forceRefresh = false) {
     syncBtn.textContent = 'Syncing All...';
 
     try {
+        // 1. Sync Finnhub live quotes & news for EVERY stock in watchlist
         if (fhKey) {
             updateBanner(`Syncing live quotes and news for all ${watchlist.length} watchlist stocks via Finnhub...`, true);
             await Promise.all(
@@ -635,23 +585,24 @@ async function syncAllDataSources(fhKey, tdKey, forceRefresh = false) {
             refreshAllUI(document.getElementById('tickerSelect').value || 'ALL');
         }
 
+        // 2. Sync Twelve Data real 1-year daily OHLCV for EVERY stock in watchlist
         if (tdKey) {
-            const neededSize = getRequiredOutputsize();
             const targets = forceRefresh
                 ? [...watchlist]
-                : watchlist.filter(comp => !seriesCache[comp.symbol]?.isReal || (seriesCache[comp.symbol]?.maxOutputsize || 0) < neededSize);
+                : watchlist.filter(comp => !seriesCache[comp.symbol]?.isReal);
 
             let completed = watchlist.length - targets.length;
 
             for (let i = 0; i < targets.length; i++) {
                 const comp = targets[i];
                 updateBanner(
-                    `Syncing daily OHLCV candles (${completed}/${watchlist.length} done) — fetching <strong>${comp.symbol}</strong>...`,
+                    `Syncing real 1-year daily OHLCV candles (${completed}/${watchlist.length} done) — fetching <strong>${comp.symbol}</strong>...`,
                     true
                 );
 
-                let result = await fetchTwelveDataTimeSeries(comp.symbol, tdKey, comp.name, neededSize);
+                let result = await fetchTwelveDataTimeSeries(comp.symbol, tdKey, comp.name);
 
+                // If Twelve Data free tier (8 req/min) rate-limits, pause automatically and retry so EVERY stock gets real data
                 if (!result.ok && result.rateLimited) {
                     for (let sec = 60; sec > 0; sec--) {
                         updateBanner(
@@ -660,7 +611,7 @@ async function syncAllDataSources(fhKey, tdKey, forceRefresh = false) {
                         );
                         await sleep(1000);
                     }
-                    result = await fetchTwelveDataTimeSeries(comp.symbol, tdKey, comp.name, neededSize);
+                    result = await fetchTwelveDataTimeSeries(comp.symbol, tdKey, comp.name);
                 }
 
                 if (result.ok) {
@@ -670,6 +621,7 @@ async function syncAllDataSources(fhKey, tdKey, forceRefresh = false) {
                 }
             }
 
+            // Sync 30-day ETF index proxies (DIA, QQQ, SPY)
             if (!indicesSeries.isReal || forceRefresh) {
                 updateBanner(`Syncing 30-day market index ETFs (DIA, QQQ, SPY)...`, true);
                 await fetchTwelveDataIndices(tdKey);
@@ -683,7 +635,7 @@ async function syncAllDataSources(fhKey, tdKey, forceRefresh = false) {
         const liveQuoteCount = watchlist.filter(c => quotesStore[c.symbol]?.isLive).length;
 
         updateBanner(
-            `All watchlist stocks synced! Live quotes: <strong>${liveQuoteCount}/${watchlist.length}</strong> • Real OHLCV series: <strong>${realHistoryCount}/${watchlist.length}</strong>.`,
+            `All watchlist stocks synced! Live quotes: <strong>${liveQuoteCount}/${watchlist.length}</strong> • Real 1-year OHLCV series: <strong>${realHistoryCount}/${watchlist.length}</strong>.`,
             true
         );
         refreshAllUI(document.getElementById('tickerSelect').value || 'ALL');
@@ -697,8 +649,6 @@ async function syncAllDataSources(fhKey, tdKey, forceRefresh = false) {
 function refreshAllUI(selectedTicker = 'ALL') {
     watchlist.forEach(c => ensureSeries(c.symbol));
     document.getElementById('watchlistCount').textContent = `${watchlist.length} ${watchlist.length === 1 ? 'stock' : 'stocks'} in watchlist`;
-    document.getElementById('priceRangeSelect').value = priceTimeframe;
-    document.getElementById('returnsRangeSelect').value = returnsTimeframe;
     syncDropdowns(selectedTicker);
     renderWatchlistChips(selectedTicker);
     renderQuotes();
@@ -714,7 +664,7 @@ function syncDropdowns(selectedTicker = 'ALL') {
     const newsFilter = document.getElementById('newsFilter');
 
     tickerSelect.innerHTML = `
-        <option value="ALL">All Watchlist Tickers (Normalized %)</option>
+        <option value="ALL">All Watchlist Tickers (1-Yr Normalized %)</option>
         ${watchlist.map(c => {
             const tag = seriesCache[c.symbol]?.isReal ? ' [Real OHLCV]' : ' [Placeholder]';
             return `<option value="${c.symbol}">${c.symbol} - ${escapeHtml(c.name)}${tag}</option>`;
@@ -750,12 +700,11 @@ function renderWatchlistChips(selectedTicker) {
         const sym = chip.getAttribute('data-symbol');
         chip.querySelector('.chip-label').addEventListener('click', async () => {
             const tdKey = getTwelveDataKey();
-            const neededSize = getRequiredOutputsize();
-            if (tdKey && (!seriesCache[sym]?.isReal || (seriesCache[sym]?.maxOutputsize || 0) < neededSize)) {
-                updateBanner(`Fetching daily OHLCV history for ${sym}...`, true);
-                await fetchTwelveDataTimeSeries(sym, tdKey, null, neededSize);
+            if (tdKey && (!seriesCache[sym] || !seriesCache[sym].isReal)) {
+                updateBanner(`Fetching real 1-year daily OHLCV candles for ${sym}...`, true);
+                await fetchTwelveDataTimeSeries(sym, tdKey);
                 persistCacheToStorage();
-                updateBanner(`Loaded daily OHLCV history for ${sym}.`, true);
+                updateBanner(`Loaded real 1-year daily OHLCV closes for ${sym}.`, true);
             }
             document.getElementById('tickerSelect').value = sym;
             renderStockPriceChart(sym);
@@ -809,12 +758,11 @@ function renderQuotes() {
         card.addEventListener('click', async () => {
             const sym = card.getAttribute('data-symbol');
             const tdKey = getTwelveDataKey();
-            const neededSize = getRequiredOutputsize();
-            if (tdKey && (!seriesCache[sym]?.isReal || (seriesCache[sym]?.maxOutputsize || 0) < neededSize)) {
-                updateBanner(`Fetching daily OHLCV history for ${sym}...`, true);
-                await fetchTwelveDataTimeSeries(sym, tdKey, null, neededSize);
+            if (tdKey && (!seriesCache[sym] || !seriesCache[sym].isReal)) {
+                updateBanner(`Fetching real 1-year daily OHLCV candles for ${sym}...`, true);
+                await fetchTwelveDataTimeSeries(sym, tdKey);
                 persistCacheToStorage();
-                updateBanner(`Loaded daily OHLCV history for ${sym}.`, true);
+                updateBanner(`Loaded real 1-year daily OHLCV closes for ${sym}.`, true);
             }
             document.getElementById('tickerSelect').value = sym;
             renderStockPriceChart(sym);
@@ -915,32 +863,30 @@ function renderStockPriceChart(selectedTicker) {
     const ctx = document.getElementById('stockPriceChart').getContext('2d');
     const titleEl = document.getElementById('priceChartTitle');
     const badgeEl = document.getElementById('historySourceBadge');
-    const tfMeta = TIMEFRAME_META[priceTimeframe] || TIMEFRAME_META['1Y'];
     if (stockPriceChartInstance) stockPriceChartInstance.destroy();
 
     let datasets = [];
-    let chartLabels = [];
+    let chartLabels = FALLBACK_DATES;
 
     if (selectedTicker === 'ALL') {
-        const slicedList = watchlist.map(c => ({ comp: c, s: getSlicedSeries(c.symbol, priceTimeframe) }));
-        const realCount = slicedList.filter(item => item.s.isReal).length;
-
+        const realCount = watchlist.filter(c => ensureSeries(c.symbol).isReal).length;
         if (realCount === watchlist.length) {
-            badgeEl.textContent = `Real Twelve Data Daily OHLCV (${tfMeta.label} • ${realCount}/${watchlist.length} stocks) • tension: 0`;
+            badgeEl.textContent = `Real Twelve Data 1-Yr Daily OHLCV (${realCount}/${watchlist.length} stocks) • tension: 0`;
             badgeEl.className = 'badge live';
         } else if (realCount > 0) {
-            badgeEl.textContent = `${tfMeta.label}: ${realCount}/${watchlist.length} Real OHLCV • ${watchlist.length - realCount} Placeholder`;
+            badgeEl.textContent = `Syncing/Partial: ${realCount}/${watchlist.length} Real OHLCV • ${watchlist.length - realCount} Placeholder`;
             badgeEl.className = 'badge warning';
         } else {
-            badgeEl.textContent = `Simulated Placeholder (${tfMeta.label}) • Connect Twelve Data Key for Real OHLCV`;
+            badgeEl.textContent = 'Simulated Placeholder (Connect Twelve Data Key for Real OHLCV)';
             badgeEl.className = 'badge warning';
         }
 
-        const firstReal = slicedList.map(item => item.s).find(s => s.isReal);
-        chartLabels = firstReal ? firstReal.dates : slicedList[0].s.dates;
-        titleEl.textContent = `Daily Close Cumulative Return (${tfMeta.label}) — Watchlist`;
+        const firstReal = watchlist.map(c => ensureSeries(c.symbol)).find(s => s.isReal);
+        chartLabels = firstReal ? firstReal.dates : ensureSeries(watchlist[0].symbol).dates;
+        titleEl.textContent = '1-Year Cumulative Return (%) — Active Watchlist (Unsmoothed)';
 
-        datasets = slicedList.map(({ comp, s }, idx) => {
+        datasets = watchlist.map((comp, idx) => {
+            const s = ensureSeries(comp.symbol);
             const raw = s.prices;
             const base = raw[0] || 1;
             const normalized = raw.map(p => Number((((p - base) / base) * 100).toFixed(2)));
@@ -949,38 +895,36 @@ function renderStockPriceChart(selectedTicker) {
                 data: normalized,
                 borderColor: CHART_COLORS[idx % CHART_COLORS.length],
                 borderWidth: 1.6,
-                pointRadius: raw.length <= 15 ? 3 : 1,
-                pointHoverRadius: 5,
+                pointRadius: 1,
+                pointHoverRadius: 4,
                 tension: 0
             };
         });
     } else {
-        const s = getSlicedSeries(selectedTicker, priceTimeframe);
+        const s = ensureSeries(selectedTicker);
         chartLabels = s.dates;
         if (s.isReal) {
-            badgeEl.textContent = `Real Twelve Data Daily Close (${tfMeta.label} • ${s.prices.length} pts) • tension: 0`;
+            badgeEl.textContent = `Real Twelve Data 1-Yr Daily Close (${s.prices.length} trading days) • tension: 0`;
             badgeEl.className = 'badge live';
-            titleEl.textContent = `Daily Close Price (${tfMeta.label}) — ${selectedTicker}`;
+            titleEl.textContent = `1-Year Daily Close Price — ${selectedTicker} ($ USD)`;
         } else {
-            badgeEl.textContent = `Simulated Placeholder (${tfMeta.label}) for ${selectedTicker}`;
+            badgeEl.textContent = `Simulated Placeholder for ${selectedTicker} (Connect Twelve Data Key for Real OHLCV)`;
             badgeEl.className = 'badge warning';
-            titleEl.textContent = `Daily Close Price (${tfMeta.label}) — ${selectedTicker} [Placeholder]`;
+            titleEl.textContent = `1-Year Close Price — ${selectedTicker} [Simulated Placeholder]`;
         }
 
         datasets = [{
-            label: s.isReal ? `${selectedTicker} Daily Close` : `${selectedTicker} Close (Placeholder)`,
+            label: s.isReal ? `${selectedTicker} Daily Close` : `${selectedTicker} Close (Simulated Placeholder)`,
             data: s.prices,
             borderColor: s.isReal ? '#10b981' : '#f59e0b',
             backgroundColor: s.isReal ? 'rgba(16, 185, 129, 0.12)' : 'rgba(245, 158, 11, 0.12)',
             fill: true,
             borderWidth: 1.8,
-            pointRadius: s.prices.length <= 15 ? 3.5 : 1,
-            pointHoverRadius: 5,
+            pointRadius: 1,
+            pointHoverRadius: 4,
             tension: 0
         }];
     }
-
-    const includeYearLabel = ['YTD', '1Y', '5Y', '10Y'].includes(priceTimeframe);
 
     stockPriceChartInstance = new Chart(ctx, {
         type: 'line',
@@ -1011,7 +955,7 @@ function renderStockPriceChart(selectedTicker) {
                             if (selectedTicker === 'ALL') {
                                 return `${ctx.dataset.label}: ${val >= 0 ? '+' : ''}${val.toFixed(2)}%`;
                             }
-                            const s = getSlicedSeries(selectedTicker, priceTimeframe);
+                            const s = ensureSeries(selectedTicker);
                             const bar = s.ohlcv ? s.ohlcv[ctx.dataIndex] : null;
                             if (bar) {
                                 return `${selectedTicker} Close: $${bar.close.toFixed(2)} (O: $${bar.open.toFixed(2)} H: $${bar.high.toFixed(2)} L: $${bar.low.toFixed(2)})`;
@@ -1030,7 +974,7 @@ function renderStockPriceChart(selectedTicker) {
                         maxTicksLimit: 7,
                         font: { size: 11 },
                         callback: function(val) {
-                            return formatShortDate(this.getLabelForValue(val), includeYearLabel);
+                            return formatShortDate(this.getLabelForValue(val), true);
                         }
                     },
                     grid: { color: 'rgba(51, 65, 85, 0.45)' }
@@ -1054,18 +998,13 @@ function renderStockPriceChart(selectedTicker) {
 
 function renderDailyReturnsChart(ticker) {
     const ctx = document.getElementById('dailyReturnsChart').getContext('2d');
-    const s = getSlicedSeries(ticker, returnsTimeframe);
-    const tfMeta = TIMEFRAME_META[returnsTimeframe] || TIMEFRAME_META['1Y'];
-
+    const s = ensureSeries(ticker);
     document.getElementById('returnsChartTitle').textContent = s.isReal
-        ? `Daily Returns (${tfMeta.label}) — ${ticker}`
-        : `Daily Returns (${tfMeta.label}) — ${ticker} [Placeholder]`;
-
+        ? `1-Year Daily Returns (%) — ${ticker} (Real Close-to-Close)`
+        : `1-Year Daily Returns (%) — ${ticker} [Simulated Placeholder]`;
     if (dailyReturnsChartInstance) dailyReturnsChartInstance.destroy();
 
     const rets = s.dailyReturns;
-    const includeYearLabel = ['YTD', '1Y', '5Y', '10Y'].includes(returnsTimeframe);
-
     dailyReturnsChartInstance = new Chart(ctx, {
         type: 'bar',
         data: {
@@ -1074,8 +1013,8 @@ function renderDailyReturnsChart(ticker) {
                 label: `${ticker} Daily Return`,
                 data: rets,
                 backgroundColor: rets.map(v => v >= 0 ? 'rgba(16, 185, 129, 0.85)' : 'rgba(239, 68, 68, 0.85)'),
-                barPercentage: rets.length <= 10 ? 0.55 : 0.9,
-                categoryPercentage: rets.length <= 10 ? 0.7 : 0.9
+                barPercentage: 0.9,
+                categoryPercentage: 0.9
             }]
         },
         options: {
@@ -1100,7 +1039,7 @@ function renderDailyReturnsChart(ticker) {
                         maxTicksLimit: 7,
                         font: { size: 11 },
                         callback: function(val) {
-                            return formatShortDate(this.getLabelForValue(val), includeYearLabel);
+                            return formatShortDate(this.getLabelForValue(val), true);
                         }
                     },
                     grid: { display: false }
@@ -1122,26 +1061,19 @@ function renderDailyReturnsChart(ticker) {
 
 function renderSummaryTable() {
     const tbody = document.querySelector('#summaryTable tbody');
-    const tfMeta = TIMEFRAME_META[returnsTimeframe] || TIMEFRAME_META['1Y'];
-    document.getElementById('summaryTableTitle').textContent = `Daily Returns Summary Statistics (${tfMeta.label} Window)`;
-
-    const slicedRows = watchlist.map(comp => ({
-        comp,
-        s: getSlicedSeries(comp.symbol, returnsTimeframe)
-    }));
-
-    const realCount = slicedRows.filter(item => item.s.isReal).length;
+    const realCount = watchlist.filter(c => ensureSeries(c.symbol).isReal).length;
     document.getElementById('statsSourceNote').textContent = realCount > 0
-        ? `${tfMeta.label} window • ${realCount} of ${watchlist.length} tickers computed from real daily closes`
-        : `${tfMeta.label} window • Showing simulated placeholder stats`;
+        ? `${realCount} of ${watchlist.length} tickers computed from real Twelve Data daily closes`
+        : 'Showing simulated placeholder stats (enter Twelve Data key above for real historical stats)';
 
-    tbody.innerHTML = slicedRows.map(({ comp, s }) => {
+    tbody.innerHTML = watchlist.map(comp => {
+        const s = ensureSeries(comp.symbol);
         const row = s.stats;
         const meanSign = row.mean >= 0 ? '+' : '';
         const maxSign = row.max >= 0 ? '+' : '';
         return `
             <tr>
-                <td><strong>${comp.symbol}</strong></td>
+                <td><strong>${row.ticker}</strong></td>
                 <td><span class="source-pill ${s.isReal ? 'real' : 'sim'}">${s.sourceLabel}</span></td>
                 <td class="${row.mean >= 0 ? 'positive' : 'negative'}">${meanSign}${(row.mean * 100).toFixed(4)}%</td>
                 <td>${(row.std * 100).toFixed(2)}%</td>

@@ -12,17 +12,17 @@
         <div class="container header-content">
             <div>
                 <h1>Market & Tech Stock Dashboard</h1>
-                <p class="subtitle">Full-watchlist live sync • Finnhub (Search, Quotes, News) + Twelve Data (Multi-Horizon Daily OHLCV)</p>
+                <p class="subtitle">Full-watchlist live sync • Finnhub (Search, Quotes, News) + Twelve Data (Real 1-Year Daily OHLCV)</p>
             </div>
             <div class="api-controls">
                 <input type="password" id="finnhubKey" placeholder="Finnhub Key (Search, Quotes, News)" title="Finnhub API key for symbol search, live quotes, and company news">
-                <input type="password" id="twelveDataKey" placeholder="Twelve Data Key (Daily OHLCV)" title="Twelve Data API key for daily OHLCV candles">
+                <input type="password" id="twelveDataKey" placeholder="Twelve Data Key (Real 1-Yr OHLCV)" title="Twelve Data free API key for real 1-year daily OHLCV candles">
                 <button id="saveKeyBtn" class="btn primary">Sync All Watchlist Stocks</button>
                 <button id="demoBtn" class="btn secondary">Reset Watchlist</button>
             </div>
         </div>
         <div id="statusBanner" class="status-banner">
-            Enter your <strong>Finnhub</strong> and/or <strong>Twelve Data</strong> API key(s) above and click <strong>Sync All Watchlist Stocks</strong> to replace all placeholder data with live quotes, news, and daily OHLCV history across your entire watchlist.
+            Enter your <strong>Finnhub</strong> and/or <strong>Twelve Data</strong> API key(s) above and click <strong>Sync All Watchlist Stocks</strong> to replace all placeholder data with live quotes, news, and real 1-year daily OHLCV closes across your entire watchlist.
         </div>
     </header>
 
@@ -33,7 +33,7 @@
                 <div class="search-header">
                     <div>
                         <h2>Search & Add Any Stock</h2>
-                        <p class="hint">Search by ticker or company name (e.g., <strong>AMD</strong>, <strong>COIN</strong>, <strong>SHOP</strong>, <strong>COST</strong>, <strong>ARM</strong>). Adding a stock immediately syncs its live quote, news, and daily OHLCV history.</p>
+                        <p class="hint">Search by ticker or company name (e.g., <strong>AMD</strong>, <strong>COIN</strong>, <strong>SHOP</strong>, <strong>COST</strong>, <strong>ARM</strong>). Adding a stock immediately syncs its live quote, news, and real 1-year OHLCV history.</p>
                     </div>
                     <div class="watchlist-count" id="watchlistCount">11 stocks in watchlist</div>
                 </div>
@@ -77,11 +77,11 @@
             </div>
         </section>
 
-        <!-- Section 3: Historical Stock Prices & Daily Returns -->
+        <!-- Section 3: Historical Stock Prices & Daily Returns (Past 1 Year) -->
         <section class="dashboard-section" id="historicalSection">
             <div class="section-header">
                 <div class="title-with-badge">
-                    <h2>3. Daily Close Price & Daily Returns</h2>
+                    <h2>3. Past 1-Year Stock Prices & Daily Returns</h2>
                     <span class="badge warning" id="historySourceBadge">Simulated Placeholder (Connect Twelve Data Key for Real OHLCV)</span>
                 </div>
                 <div class="controls">
@@ -94,41 +94,13 @@
             
             <div class="grid-2-col">
                 <div class="card chart-card">
-                    <div class="card-toolbar">
-                        <h3 id="priceChartTitle">Daily Close Price</h3>
-                        <div class="timeframe-control">
-                            <label for="priceRangeSelect">Timeframe:</label>
-                            <select id="priceRangeSelect" class="range-select" aria-label="Timeframe for Daily Close Price">
-                                <option value="1D">1 Day</option>
-                                <option value="5D">5 Days</option>
-                                <option value="1M">1 Month</option>
-                                <option value="YTD">Year to Date (YTD)</option>
-                                <option value="1Y" selected>1 Year</option>
-                                <option value="5Y">5 Years</option>
-                                <option value="10Y">10 Years</option>
-                            </select>
-                        </div>
-                    </div>
+                    <h3 id="priceChartTitle">1-Year Cumulative Return (%) — Watchlist</h3>
                     <div class="chart-wrapper">
                         <canvas id="stockPriceChart"></canvas>
                     </div>
                 </div>
                 <div class="card chart-card">
-                    <div class="card-toolbar">
-                        <h3 id="returnsChartTitle">Daily Returns (%)</h3>
-                        <div class="timeframe-control">
-                            <label for="returnsRangeSelect">Timeframe:</label>
-                            <select id="returnsRangeSelect" class="range-select" aria-label="Timeframe for Daily Returns">
-                                <option value="1D">1 Day</option>
-                                <option value="5D">5 Days</option>
-                                <option value="1M">1 Month</option>
-                                <option value="YTD">Year to Date (YTD)</option>
-                                <option value="1Y" selected>1 Year</option>
-                                <option value="5Y">5 Years</option>
-                                <option value="10Y">10 Years</option>
-                            </select>
-                        </div>
-                    </div>
+                    <h3 id="returnsChartTitle">1-Year Daily Returns (%)</h3>
                     <div class="chart-wrapper">
                         <canvas id="dailyReturnsChart"></canvas>
                     </div>
@@ -138,7 +110,7 @@
             <!-- Summary Statistics Table -->
             <div class="card table-card">
                 <div class="table-header-row">
-                    <h3 id="summaryTableTitle">Daily Returns Summary Statistics (1 Year)</h3>
+                    <h3>Daily Returns Summary Statistics (Computed from Active Series)</h3>
                     <span class="table-note" id="statsSourceNote">Source: Simulated Placeholder Series</span>
                 </div>
                 <div class="table-responsive">
@@ -180,7 +152,7 @@
 
     <footer>
         <div class="container">
-            <p>Static Web App for GitHub Pages • Multi-Timeframe Daily OHLCV (1D, 5D, 1M, YTD, 1Y, 5Y, 10Y) • Chart.js (tension: 0)</p>
+            <p>Static Web App for GitHub Pages • Full Watchlist Sync • Finnhub + Twelve Data OHLCV + Chart.js (tension: 0)</p>
         </div>
     </footer>
 

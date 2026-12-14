@@ -1,3 +1,4 @@
+// Default Watchlist & Data Helpers
 const DEFAULT_COMPANIES = [
     { symbol: 'AAPL', name: 'Apple' },
     { symbol: 'MSFT', name: 'Microsoft' },
@@ -11,16 +12,6 @@ const DEFAULT_COMPANIES = [
     { symbol: 'DIS', name: 'Disney' },
     { symbol: 'UBER', name: 'Uber' }
 ];
-
-const TIMEFRAME_META = {
-    '1D':  { label: '1 Day',          shortLabel: '1D',  outputsize: 5 },
-    '5D':  { label: '5 Days',         shortLabel: '5D',  outputsize: 10 },
-    '1M':  { label: '1 Month',        shortLabel: '1M',  outputsize: 25 },
-    'YTD': { label: 'Year to Date',   shortLabel: 'YTD', outputsize: 260 },
-    '1Y':  { label: '1 Year',         shortLabel: '1Y',  outputsize: 252 },
-    '5Y':  { label: '5 Years',        shortLabel: '5Y',  outputsize: 1260 },
-    '10Y': { label: '10 Years',       shortLabel: '10Y', outputsize: 2520 }
-};
 
 const DEMO_QUOTES_MAP = {
     AAPL: { name: 'Apple', symbol: 'AAPL', current_price: 338.65, change: -2.78, percentage_change: -0.8142, day_high: 342.35, day_low: 338.15, day_open_price: 341.42, previous_close_price: 341.43, isLive: false },
@@ -166,11 +157,10 @@ function hashSymbol(str) {
     return Math.abs(h) % 2147483646 + 1;
 }
 
-// Generate up to ~10 years of weekday trading dates ending Dec 14, 2026
-function getFallbackDates10Y() {
+function getFallbackDates() {
     const dates = [];
-    const end = new Date('2026-12-14T12:00:00');
-    const start = new Date('2016-12-14T12:00:00');
+    const end = new Date('2026-12-13T12:00:00');
+    const start = new Date('2025-12-13T12:00:00');
     let curr = new Date(start);
     while (curr <= end) {
         const day = curr.getDay();
@@ -182,10 +172,10 @@ function getFallbackDates10Y() {
     return dates;
 }
 
-const FALLBACK_DATES_10Y = getFallbackDates10Y();
+const FALLBACK_DATES = getFallbackDates();
 
-function computeStatsFromReturns(symbol, dailyReturnsPct) {
-    const validRets = (dailyReturnsPct || []).slice(1).map(r => r / 100);
+function computeStatsFromSeries(symbol, closes, dailyReturnsPct) {
+    const validRets = dailyReturnsPct.slice(1).map(r => r / 100);
     if (validRets.length === 0) {
         return { ticker: symbol, mean: 0, std: 0, min: 0, max: 0 };
     }
@@ -197,6 +187,7 @@ function computeStatsFromReturns(symbol, dailyReturnsPct) {
     return { ticker: symbol, mean, std, min, max };
 }
 
+// Placeholder series ONLY used before API keys are connected
 function buildPlaceholderSeriesForSymbol(symbol, endPriceOverride = null) {
     const knownQuote = DEMO_QUOTES_MAP[symbol];
     const endPrice = endPriceOverride || (knownQuote ? knownQuote.current_price : (45 + (hashSymbol(symbol) % 320)));
@@ -216,7 +207,7 @@ function buildPlaceholderSeriesForSymbol(symbol, endPriceOverride = null) {
         return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
     }
 
-    const n = FALLBACK_DATES_10Y.length;
+    const n = FALLBACK_DATES.length;
     const series = new Array(n);
     const rets = new Array(n);
     series[n - 1] = Number(endPrice);
@@ -224,7 +215,7 @@ function buildPlaceholderSeriesForSymbol(symbol, endPriceOverride = null) {
 
     for (let i = n - 2; i >= 0; i--) {
         const r = mean + randNormal() * std;
-        series[i] = Math.max(2, series[i + 1] / (1 + r));
+        series[i] = Math.max(5, series[i + 1] / (1 + r));
     }
     for (let i = 1; i < n; i++) {
         rets[i] = ((series[i] - series[i - 1]) / series[i - 1]) * 100;
@@ -232,94 +223,14 @@ function buildPlaceholderSeriesForSymbol(symbol, endPriceOverride = null) {
 
     const cleanPrices = series.map(p => Number(p.toFixed(2)));
     const cleanRets = rets.map(r => Number(r.toFixed(2)));
-    const ohlcv = FALLBACK_DATES_10Y.map((date, idx) => {
-        const c = cleanPrices[idx];
-        const o = idx > 0 ? cleanPrices[idx - 1] : c;
-        const h = Number((Math.max(o, c) * 1.008).toFixed(2));
-        const l = Number((Math.min(o, c) * 0.992).toFixed(2));
-        return { date, open: o, high: h, low: l, close: c, volume: 0 };
-    });
 
     return {
-        dates: [...FALLBACK_DATES_10Y],
+        dates: [...FALLBACK_DATES],
         prices: cleanPrices,
         dailyReturns: cleanRets,
-        ohlcv,
-        stats: computeStatsFromReturns(symbol, cleanRets),
+        stats: computeStatsFromSeries(symbol, cleanPrices, cleanRets),
         isReal: false,
         sourceLabel: 'Simulated Placeholder'
-    };
-}
-
-// Slice a full daily series down to the requested timeframe (1D, 5D, 1M, YTD, 1Y, 5Y, 10Y)
-function sliceSeriesByTimeframe(fullSeries, timeframe = '1Y', quoteObj = null) {
-    const dates = fullSeries.dates || [];
-    const prices = fullSeries.prices || [];
-    const ohlcv = fullSeries.ohlcv || [];
-
-    if (!dates.length || !prices.length) {
-        return {
-            dates: [],
-            prices: [],
-            dailyReturns: [],
-            ohlcv: [],
-            stats: computeStatsFromReturns(fullSeries.stats?.ticker || '', []),
-            isReal: Boolean(fullSeries.isReal),
-            sourceLabel: fullSeries.sourceLabel || 'Simulated Placeholder',
-            timeframe
-        };
-    }
-
-    let startIdx = 0;
-    if (timeframe === '1D') {
-        startIdx = Math.max(0, dates.length - 2);
-    } else if (timeframe === '5D') {
-        startIdx = Math.max(0, dates.length - 5);
-    } else if (timeframe === '1M') {
-        startIdx = Math.max(0, dates.length - 22);
-    } else if (timeframe === 'YTD') {
-        const lastDate = dates[dates.length - 1] || '';
-        const currentYear = lastDate.slice(0, 4) || String(new Date().getFullYear());
-        const ytdIdx = dates.findIndex(d => d.startsWith(`${currentYear}-`));
-        startIdx = ytdIdx >= 0 ? ytdIdx : Math.max(0, dates.length - 250);
-    } else if (timeframe === '1Y') {
-        startIdx = Math.max(0, dates.length - 252);
-    } else if (timeframe === '5Y') {
-        startIdx = Math.max(0, dates.length - 1260);
-    } else if (timeframe === '10Y') {
-        startIdx = 0;
-    }
-
-    const slicedDates = dates.slice(startIdx);
-    const slicedPrices = prices.slice(startIdx);
-    const slicedOhlcv = ohlcv.slice(startIdx);
-
-    const slicedReturns = slicedPrices.map((close, idx) => {
-        if (idx === 0) {
-            // For 1D view (2 points: previous close -> latest), show the latest daily return on bar 2 or 0 on bar 1
-            if (timeframe === '1D' && quoteObj && typeof quoteObj.percentage_change === 'number') {
-                return 0;
-            }
-            return 0;
-        }
-        const prev = slicedPrices[idx - 1];
-        return prev > 0 ? Number((((close - prev) / prev) * 100).toFixed(2)) : 0;
-    });
-
-    if (timeframe === '1D' && slicedReturns.length >= 2 && quoteObj && typeof quoteObj.percentage_change === 'number') {
-        slicedReturns[slicedReturns.length - 1] = Number(Number(quoteObj.percentage_change).toFixed(2));
-    }
-
-    const tickerSym = fullSeries.stats?.ticker || quoteObj?.symbol || '';
-    return {
-        dates: slicedDates,
-        prices: slicedPrices,
-        dailyReturns: slicedReturns,
-        ohlcv: slicedOhlcv,
-        stats: computeStatsFromReturns(tickerSym, slicedReturns),
-        isReal: Boolean(fullSeries.isReal),
-        sourceLabel: fullSeries.sourceLabel || 'Simulated Placeholder',
-        timeframe
     };
 }
 
