@@ -1,97 +1,190 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dividend Insights &amp; Projections</title>
-  <link rel="stylesheet" href="styles.css" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Market & Tech Stock Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
-  <section id="dividend-visualizer" class="div-section">
-    <div class="div-header">
-      <div>
-        <h2>Dividend Insights &amp; Projections</h2>
-        <p class="div-subtitle">Track historical distributions, yield performance, and projected income.</p>
-      </div>
-
-      <div class="div-controls">
-        <label for="ticker-select" class="sr-only">Select Stock</label>
-        <select id="ticker-select" class="div-select">
-          <option value="AAPL">AAPL — Apple Inc.</option>
-          <option value="MSFT">MSFT — Microsoft Corp.</option>
-          <option value="JNJ">JNJ — Johnson &amp; Johnson</option>
-          <option value="KO">KO — The Coca-Cola Co.</option>
-        </select>
-
-        <div class="div-toggle-group" role="tablist" aria-label="Chart View">
-          <button type="button" class="div-tab active" data-view="history">Payout &amp; Yield</button>
-          <button type="button" class="div-tab" data-view="projection">Income Forecast</button>
+    <header>
+        <div class="container header-content">
+            <div>
+                <h1>Market & Tech Stock Dashboard</h1>
+                <p class="subtitle">Full-watchlist live sync • Finnhub (Search, Quotes, News) + Twelve Data (Multi-Horizon Daily OHLCV)</p>
+            </div>
+            <div class="api-controls">
+                <input type="password" id="finnhubKey" placeholder="Finnhub Key (Search, Quotes, News)" title="Finnhub API key for symbol search, live quotes, and company news">
+                <input type="password" id="twelveDataKey" placeholder="Twelve Data Key (Daily OHLCV)" title="Twelve Data API key for daily OHLCV candles">
+                <button id="saveKeyBtn" class="btn primary">Sync All Watchlist Stocks</button>
+                <button id="demoBtn" class="btn secondary">Reset Watchlist</button>
+            </div>
         </div>
-      </div>
-    </div>
-
-    <!-- Summary KPI Cards -->
-    <div class="div-kpis">
-      <div class="div-kpi-card">
-        <span class="kpi-label">Forward Annual Dividend</span>
-        <span id="kpi-annual-div" class="kpi-value">$0.00</span>
-        <span id="kpi-frequency" class="kpi-meta">Quarterly</span>
-      </div>
-      <div class="div-kpi-card">
-        <span class="kpi-label">Dividend Yield</span>
-        <span id="kpi-yield" class="kpi-value">0.00%</span>
-        <span class="kpi-meta">Trailing / Forward</span>
-      </div>
-      <div class="div-kpi-card">
-        <span class="kpi-label">5-Yr Dividend CAGR</span>
-        <span id="kpi-cagr" class="kpi-value">0.00%</span>
-        <span class="kpi-meta">Compound Growth</span>
-      </div>
-      <div class="div-kpi-card">
-        <span class="kpi-label">Est. Annual Income (100 sh)</span>
-        <span id="kpi-est-income" class="kpi-value">$0.00</span>
-        <span id="kpi-drip-note" class="kpi-meta">Cash payouts</span>
-      </div>
-    </div>
-
-    <!-- Main Chart Container -->
-    <div class="div-chart-panel">
-      <div class="div-chart-toolbar">
-        <h3 id="chart-title">Quarterly Dividend per Share ($)</h3>
-        <div class="div-options">
-          <label id="shares-label" class="div-inline-input hidden">
-            Shares:
-            <input type="number" id="shares-input" min="1" max="100000" value="100" />
-          </label>
-          <label id="drip-label" class="div-checkbox hidden">
-            <input type="checkbox" id="drip-toggle" checked />
-            Reinvest Dividends (DRIP)
-          </label>
+        <div id="statusBanner" class="status-banner">
+            Enter your <strong>Finnhub</strong> and/or <strong>Twelve Data</strong> API key(s) above and click <strong>Sync All Watchlist Stocks</strong> to replace all placeholder data with live quotes, news, and daily OHLCV history across your entire watchlist.
         </div>
-      </div>
-      <div class="div-canvas-wrap">
-        <canvas id="dividendChart"></canvas>
-      </div>
-    </div>
+    </header>
 
-    <!-- Recent Payout Table -->
-    <div class="div-table-wrap">
-      <h3>Recent Dividend Distributions</h3>
-      <table class="div-table">
-        <thead>
-          <tr>
-            <th>Ex-Dividend Date</th>
-            <th>Payment Date</th>
-            <th>Amount / Share</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="dividend-table-body"></tbody>
-      </table>
-    </div>
-  </section>
+    <main class="container">
+        <!-- Dynamic Stock Search & Watchlist Builder -->
+        <section class="dashboard-section search-section">
+            <div class="card search-card">
+                <div class="search-header">
+                    <div>
+                        <h2>Search & Add Any Stock</h2>
+                        <p class="hint">Search by ticker or company name (e.g., <strong>AMD</strong>, <strong>COIN</strong>, <strong>SHOP</strong>, <strong>COST</strong>, <strong>ARM</strong>). Adding a stock immediately syncs its live quote, news, and daily OHLCV history.</p>
+                    </div>
+                    <div class="watchlist-count" id="watchlistCount">11 stocks in watchlist</div>
+                </div>
 
-  <script src="app.js"></script>
+                <div class="search-bar-row">
+                    <div class="search-input-wrap">
+                        <input type="text" id="stockSearchInput" placeholder="Search ticker or company name (e.g. NVDA, Shopify, COIN)..." autocomplete="off">
+                        <div id="searchDropdown" class="search-dropdown hidden"></div>
+                    </div>
+                    <button id="addCustomTickerBtn" class="btn primary">+ Add & Sync Ticker</button>
+                </div>
+
+                <div class="active-watchlist-bar">
+                    <span class="watchlist-label">Active Watchlist (click to inspect, × to remove):</span>
+                    <div id="watchlistChips" class="watchlist-chips"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 1: Stock Quotes -->
+        <section class="dashboard-section">
+            <div class="section-header">
+                <h2>1. Watchlist Quotes & Daily Changes</h2>
+                <span class="badge" id="lastUpdated">Snapshot Demo Data</span>
+            </div>
+            <div class="quotes-grid" id="quotesGrid">
+                <!-- Quote cards injected via JS -->
+            </div>
+        </section>
+
+        <!-- Section 2: Major Market Indices (30-Day Performance) -->
+        <section class="dashboard-section">
+            <div class="section-header">
+                <h2>2. Major Market Indices (30-Day Trend)</h2>
+                <span class="badge warning" id="indicesDataBadge">Simulated Placeholder • Connect Twelve Data Key for Real DIA/QQQ/SPY History</span>
+            </div>
+            <div class="card chart-card compact-chart">
+                <div class="chart-wrapper">
+                    <canvas id="indicesChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Historical Stock Prices & Daily Returns -->
+        <section class="dashboard-section" id="historicalSection">
+            <div class="section-header">
+                <div class="title-with-badge">
+                    <h2>3. Daily Close Price & Daily Returns</h2>
+                    <span class="badge warning" id="historySourceBadge">Simulated Placeholder (Connect Twelve Data Key for Real OHLCV)</span>
+                </div>
+                <div class="controls">
+                    <label for="tickerSelect">Inspect Ticker:</label>
+                    <select id="tickerSelect">
+                        <!-- Dynamically populated from active watchlist -->
+                    </select>
+                </div>
+            </div>
+            
+            <div class="grid-2-col">
+                <div class="card chart-card">
+                    <div class="card-toolbar">
+                        <h3 id="priceChartTitle">Daily Close Price</h3>
+                        <div class="timeframe-control">
+                            <label for="priceRangeSelect">Timeframe:</label>
+                            <select id="priceRangeSelect" class="range-select" aria-label="Timeframe for Daily Close Price">
+                                <option value="1D">1 Day</option>
+                                <option value="5D">5 Days</option>
+                                <option value="1M">1 Month</option>
+                                <option value="YTD">Year to Date (YTD)</option>
+                                <option value="1Y" selected>1 Year</option>
+                                <option value="5Y">5 Years</option>
+                                <option value="10Y">10 Years</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="stockPriceChart"></canvas>
+                    </div>
+                </div>
+                <div class="card chart-card">
+                    <div class="card-toolbar">
+                        <h3 id="returnsChartTitle">Daily Returns (%)</h3>
+                        <div class="timeframe-control">
+                            <label for="returnsRangeSelect">Timeframe:</label>
+                            <select id="returnsRangeSelect" class="range-select" aria-label="Timeframe for Daily Returns">
+                                <option value="1D">1 Day</option>
+                                <option value="5D">5 Days</option>
+                                <option value="1M">1 Month</option>
+                                <option value="YTD">Year to Date (YTD)</option>
+                                <option value="1Y" selected>1 Year</option>
+                                <option value="5Y">5 Years</option>
+                                <option value="10Y">10 Years</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="dailyReturnsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Summary Statistics Table -->
+            <div class="card table-card">
+                <div class="table-header-row">
+                    <h3 id="summaryTableTitle">Daily Returns Summary Statistics (1 Year)</h3>
+                    <span class="table-note" id="statsSourceNote">Source: Simulated Placeholder Series</span>
+                </div>
+                <div class="table-responsive">
+                    <table id="summaryTable">
+                        <thead>
+                            <tr>
+                                <th>Ticker</th>
+                                <th>Data Source</th>
+                                <th>Mean Daily Return</th>
+                                <th>Std Dev (Volatility)</th>
+                                <th>Min Daily Return</th>
+                                <th>Max Daily Return</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Rows injected via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Company News Feed -->
+        <section class="dashboard-section">
+            <div class="section-header">
+                <h2>4. Latest Company News</h2>
+                <div class="controls">
+                    <label for="newsFilter">Filter by Ticker:</label>
+                    <select id="newsFilter">
+                        <!-- Dynamically populated from active watchlist -->
+                    </select>
+                </div>
+            </div>
+            <div class="news-grid" id="newsGrid">
+                <!-- News cards injected via JS -->
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>Static Web App for GitHub Pages • Multi-Timeframe Daily OHLCV (1D, 5D, 1M, YTD, 1Y, 5Y, 10Y) • Chart.js (tension: 0)</p>
+        </div>
+    </footer>
+
+    <script src="data.js"></script>
+    <script src="app.js"></script>
 </body>
 </html>
