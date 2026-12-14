@@ -1,5 +1,7 @@
 # Market & Tech Stock Dashboard (GitHub Pages Ready)
 
+# [BETA ACCESS](https://djholloman.github.io/StockScreener/)
+
 Static web application converted from your financial analysis Jupyter Notebook, optimized for **GitHub Pages**.
 
 ## Updates in v2
