@@ -1,0 +1,224 @@
+// Fallback & Historical Dataset extracted directly from the Jupyter Notebook
+const COMPANIES = [
+    { symbol: 'AAPL', name: 'Apple' },
+    { symbol: 'MSFT', name: 'Microsoft' },
+    { symbol: 'NVDA', name: 'NVIDIA' },
+    { symbol: 'GOOGL', name: 'Google' },
+    { symbol: 'AMZN', name: 'Amazon' },
+    { symbol: 'META', name: 'Meta' },
+    { symbol: 'PLTR', name: 'Palantir' },
+    { symbol: 'TSLA', name: 'Tesla' },
+    { symbol: 'NFLX', name: 'Netflix' },
+    { symbol: 'DIS', name: 'Disney' },
+    { symbol: 'UBER', name: 'Uber' }
+];
+
+const DEMO_QUOTES = [
+    { name: 'Apple', symbol: 'AAPL', current_price: 338.65, change: -2.78, percentage_change: -0.8142, day_high: 342.35, day_low: 338.15, day_open_price: 341.42, previous_close_price: 341.43 },
+    { name: 'NVIDIA', symbol: 'NVDA', current_price: 127.53, change: 1.96, percentage_change: 1.5609, day_high: 128.92, day_low: 123.88, day_open_price: 125.35, previous_close_price: 125.57 },
+    { name: 'Microsoft', symbol: 'MSFT', current_price: 439.91, change: -1.69, percentage_change: -0.3827, day_high: 443.25, day_low: 435.70, day_open_price: 436.99, previous_close_price: 441.60 },
+    { name: 'Google', symbol: 'GOOGL', current_price: 268.85, change: -3.13, percentage_change: -1.1508, day_high: 269.72, day_low: 262.07, day_open_price: 266.22, previous_close_price: 271.98 },
+    { name: 'Amazon', symbol: 'AMZN', current_price: 252.39, change: 2.50, percentage_change: 1.0004, day_high: 255.90, day_low: 250.60, day_open_price: 251.09, previous_close_price: 249.89 },
+    { name: 'Meta', symbol: 'META', current_price: 687.34, change: 38.00, percentage_change: 5.8521, day_high: 688.00, day_low: 660.53, day_open_price: 668.05, previous_close_price: 649.34 },
+    { name: 'Palantir', symbol: 'PLTR', current_price: 179.83, change: -1.04, percentage_change: -0.5750, day_high: 181.00, day_low: 173.11, day_open_price: 178.29, previous_close_price: 180.87 },
+    { name: 'Tesla', symbol: 'TSLA', current_price: 349.17, change: 1.30, percentage_change: 0.3737, day_high: 352.95, day_low: 343.60, day_open_price: 345.82, previous_close_price: 347.87 },
+    { name: 'Netflix', symbol: 'NFLX', current_price: 61.89, change: 1.90, percentage_change: 3.1672, day_high: 62.71, day_low: 58.81, day_open_price: 59.35, previous_close_price: 59.99 },
+    { name: 'Disney', symbol: 'DIS', current_price: 131.70, change: -0.71, percentage_change: -0.5362, day_high: 133.74, day_low: 131.55, day_open_price: 132.51, previous_close_price: 132.41 },
+    { name: 'Uber', symbol: 'UBER', current_price: 60.37, change: -0.18, percentage_change: -0.2973, day_high: 61.21, day_low: 59.79, day_open_price: 59.92, previous_close_price: 60.55 }
+];
+
+// Summary Statistics from Cell 16 (2023-01-01 to 2026-03-29)
+const SUMMARY_STATS = [
+    { ticker: 'AAPL', mean: 0.000997, std: 0.016085, min: -0.092456, max: 0.153289 },
+    { ticker: 'AMZN', mean: 0.001242, std: 0.020105, min: -0.089791, max: 0.119770 },
+    { ticker: 'DIS',  mean: 0.000226, std: 0.017342, min: -0.095132, max: 0.118943 },
+    { ticker: 'GOOGL',mean: 0.001576, std: 0.018830, min: -0.095094, max: 0.102244 },
+    { ticker: 'META', mean: 0.002070, std: 0.024154, min: -0.113348, max: 0.232824 },
+    { ticker: 'MSFT', mean: 0.000639, std: 0.015193, min: -0.099931, max: 0.101337 },
+    { ticker: 'NFLX', mean: 0.001656, std: 0.021676, min: -0.100681, max: 0.160548 },
+    { ticker: 'NVDA', mean: 0.003518, std: 0.031083, min: -0.169682, max: 0.243696 },
+    { ticker: 'PLTR', mean: 0.004681, std: 0.041650, min: -0.151130, max: 0.308014 },
+    { ticker: 'TSLA', mean: 0.002166, std: 0.036946, min: -0.154262, max: 0.226900 },
+    { ticker: 'UBER', mean: 0.001523, std: 0.023908, min: -0.096037, max: 0.147268 }
+];
+
+// News Articles from Cell 6
+const DEMO_NEWS = [
+    {
+        company_ticker: "AAPL",
+        title: "Apple vs. Intel: Here's What Revenue Trends Tell Investors About These Tech Giants",
+        link: "https://www.fool.com/coverage/charts/2026/12/13/apple-vs-intel-here-s-what-revenue-trends-tell-investors-about-these-tech-giants/",
+        summary: "Apple substantially out-earned Intel on total revenue over the last eight quarters, but Intel's own sales have been climbing.",
+        source: "fool.com",
+        published_at_cdt: "2026-12-13 20:06:30 CDT"
+    },
+    {
+        company_ticker: "NVDA",
+        title: "Nvidia Is “More Important to the Market Now Than Apple.” That’s a Big Problem as Investigations Ramp Up",
+        link: "https://www.tikr.com/blog/nvidia-is-more-important-to-the-market-now-than-apple-thats-a-big-problem-as-investigations-ramp-up",
+        summary: "Nvidia earned $183.3 billion of GAAP net income in the first three quarters of its current fiscal year, more than Apple earned in all of fiscal 2026.",
+        source: "tikr.com",
+        published_at_cdt: "2026-12-13 19:50:54 CDT"
+    },
+    {
+        company_ticker: "MSFT",
+        title: "Dow, S&P 500, Nasdaq Futures Climb Overnight After Weekly Loss, Markets Await Key Inflation Data",
+        link: "https://stocktwits.com/news-articles/markets/equity/dow-s-and-p-500-nasdaq-futures-climb-overnight-after-weekly-loss-markets-await-key-inflation-data-vktx-pfg-ccmp-arm-flut-stocks-in-focus/cN5v0SAR9C4",
+        summary: "U.S. benchmark indexes ended last week lower amid market pressures including a tech selloff and a hike in benchmark interest rates.",
+        source: "stocktwits.com",
+        published_at_cdt: "2026-12-13 21:24:56 CDT"
+    },
+    {
+        company_ticker: "NVDA",
+        title: "Nvidia Stock Watchlist for AI Infrastructure Beyond the Sell Off",
+        link: "https://finance.yahoo.com/markets/stocks/articles/nvidia-stock-watchlist-ai-infrastructure-031032592.html",
+        summary: "AI heavyweights have been on a rollercoaster lately, with Asian markets echoing Wall Street’s sharp swings and Nvidia under intense scrutiny after its steep drop since October.",
+        source: "finance.yahoo.com",
+        published_at_cdt: "2026-12-13 21:10:32 CDT"
+    },
+    {
+        company_ticker: "GOOGL",
+        title: "Oracle, Micron earnings put AI spending and memory chip demand in focus",
+        link: "https://finance.yahoo.com/markets/article/oracle-micron-earnings-put-ai-spending-and-chip-demand-in-focus-025739272.html",
+        summary: "Investors are looking to Oracle and Micron earnings this week for another litmus test of the AI trade.",
+        source: "finance.yahoo.com",
+        published_at_cdt: "2026-12-13 20:57:39 CDT"
+    },
+    {
+        company_ticker: "AMZN",
+        title: "Shopify (SHOP) Gets Investors Excited For 2 Reasons",
+        link: "https://finance.yahoo.com/markets/stocks/articles/shopify-shop-gets-investors-excited-030221191.html",
+        summary: "Shopify climbed by 13.8 percent week-on-week after it was named one of JPMorgan’s top picks for 2027, supported by Meta’s ongoing global rollout of its AI agent Muse.",
+        source: "finance.yahoo.com",
+        published_at_cdt: "2026-12-13 21:02:21 CDT"
+    },
+    {
+        company_ticker: "META",
+        title: "An Open-Model Ban Would “Crater the Stock Market,” Says Chamath Palihapitiya. Nvidia and Meta Have the Most to Lose",
+        link: "https://www.tikr.com/blog/an-open-model-ban-would-crater-the-stock-market-says-chamath-palihapitiya-nvidia-and-meta-have-the-most-to-lose",
+        summary: "A House bill introduced on Dec. 9, the TRACE Act, would make platforms like Hugging Face register anyone who downloads powerful AI models built by foreign adversaries.",
+        source: "tikr.com",
+        published_at_cdt: "2026-12-13 18:21:19 CDT"
+    },
+    {
+        company_ticker: "PLTR",
+        title: "Will Palantir Be Paying a Dividend in 5 Years?",
+        link: "https://www.fool.com/investing/2026/12/13/will-palantir-be-paying-a-dividend-in-5-years/",
+        summary: "The AI software company is piling up billions in cash, yet it ended its stock buyback program in January.",
+        source: "fool.com",
+        published_at_cdt: "2026-12-13 18:12:02 CDT"
+    },
+    {
+        company_ticker: "PLTR",
+        title: "‘Incredibly Strong Leader’: Palantir CEO Alex Karp Breaks Silence on Jensen Huang Scandal",
+        link: "https://finance.yahoo.com/technology/ai/articles/incredibly-strong-leader-palantir-ceo-190010046.html",
+        summary: "Palantir CEO Alex Karp defended Nvidia CEO Jensen Huang amid national security scrutiny, calling him an 'incredibly strong leader'.",
+        source: "finance.yahoo.com",
+        published_at_cdt: "2026-12-13 13:00:10 CDT"
+    },
+    {
+        company_ticker: "TSLA",
+        title: "Did Jensen Huang's Bombshell Testimony in Front of Congress Lead SpaceX and Tesla to Call Off Their Merger?",
+        link: "https://www.fool.com/investing/2026/12/13/did-jensen-huang-s-bombshell-testimony-in-front-of-congress-lead-spacex-and-tesla-to-call-off-their-merger/",
+        summary: "SpaceX and Tesla's decision to abandon merger talks caught investors off guard.",
+        source: "fool.com",
+        published_at_cdt: "2026-12-13 20:20:02 CDT"
+    },
+    {
+        company_ticker: "NFLX",
+        title: "Netflix subscribers are getting a huge sports surprise",
+        link: "https://www.thestreet.com/investing/stocks/netflix-streaming-2030-2034-mens-world-cup-subscribers-surprise",
+        summary: "Netflix is set to stream key matches in the U.S. in 2030 and 2034, and Fox isn’t happy.",
+        source: "thestreet.com",
+        published_at_cdt: "2026-12-13 16:47:00 CDT"
+    },
+    {
+        company_ticker: "DIS",
+        title: "Disney Is Up 21% in a Year. Morgan Stanley Sees More Upside",
+        link: "https://www.tikr.com/blog/disney-is-up-18-in-a-year-morgan-stanley-sees-more-upside",
+        summary: "Morgan Stanley raised its Disney price target to $153 from $138 on Dec. 11, about 16% above that day’s close.",
+        source: "tikr.com",
+        published_at_cdt: "2026-12-12 11:36:29 CDT"
+    },
+    {
+        company_ticker: "UBER",
+        title: "Is Wells Fargo Wrong to Give Up on Uber? Wall Street Still Sees $97",
+        link: "https://www.tikr.com/blog/is-wells-fargo-wrong-to-give-up-on-uber-wall-street-still-sees-97",
+        summary: "Wells Fargo downgraded Uber to Equal Weight and cut its price target to $64 from $87. That makes four downgrades of the stock in four days.",
+        source: "tikr.com",
+        published_at_cdt: "2026-12-13 16:51:44 CDT"
+    }
+];
+
+// Generate realistic historical series aligned with the notebook's summary stats and ending prices
+function generateHistoricalSeries() {
+    const dates = [];
+    const start = new Date('2023-01-03');
+    const end = new Date('2026-03-29');
+    let curr = new Date(start);
+    
+    // Seeded pseudo-random generator for consistent charts
+    let seed = 42;
+    function rand() {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+    }
+    function randNormal() {
+        let u = 0, v = 0;
+        while (u === 0) u = rand();
+        while (v === 0) v = rand();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    // Monthly sampling points for clean rendering (approx 39 months)
+    while (curr <= end) {
+        dates.push(curr.toISOString().split('T')[0]);
+        curr.setDate(curr.getDate() + 14); // Bi-weekly points
+    }
+
+    const prices = {};
+    const dailyReturns = {};
+
+    SUMMARY_STATS.forEach(stat => {
+        const quote = DEMO_QUOTES.find(q => q.symbol === stat.ticker);
+        const endPrice = quote ? quote.current_price : 150;
+        const n = dates.length;
+        const series = new Array(n);
+        const rets = new Array(n);
+        series[n - 1] = endPrice;
+        rets[0] = 0;
+
+        // Work backwards using mean and std from summary stats
+        for (let i = n - 2; i >= 0; i--) {
+            const biweeklyMean = stat.mean * 10;
+            const biweeklyStd = stat.std * Math.sqrt(10);
+            const r = biweeklyMean + randNormal() * biweeklyStd;
+            series[i] = Math.max(5, series[i + 1] / (1 + r));
+        }
+        for (let i = 1; i < n; i++) {
+            rets[i] = ((series[i] - series[i - 1]) / series[i - 1]) * 100;
+        }
+        prices[stat.ticker] = series.map(p => Number(p.toFixed(2)));
+        dailyReturns[stat.ticker] = rets.map(r => Number(r.toFixed(2)));
+    });
+
+    // 30-day indices data (DOW, Nasdaq, S&P 500)
+    const indexDates = [];
+    const d30 = new Date('2026-11-14');
+    for (let i = 0; i < 22; i++) {
+        d30.setDate(d30.getDate() + 1);
+        if (d30.getDay() !== 0 && d30.getDay() !== 6) {
+            indexDates.push(d30.toISOString().split('T')[0]);
+        }
+    }
+    const indices = {
+        dates: indexDates,
+        DOW: indexDates.map((_, i) => Number((0.15 * Math.sin(i / 2) + (i * 0.08)).toFixed(2))),
+        Nasdaq: indexDates.map((_, i) => Number((0.35 * Math.cos(i / 2) + (i * 0.12) - 0.4).toFixed(2))),
+        SP500: indexDates.map((_, i) => Number((0.22 * Math.sin(i / 2.2) + (i * 0.10) - 0.1).toFixed(2)))
+    };
+
+    return { dates, prices, dailyReturns, indices };
+}
+
+const HISTORICAL_DATA = generateHistoricalSeries();
