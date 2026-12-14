@@ -1,4 +1,4 @@
-// Fallback & Historical Dataset extracted directly from the Jupyter Notebook
+// Snapshot & 1-Year Historical Dataset
 const COMPANIES = [
     { symbol: 'AAPL', name: 'Apple' },
     { symbol: 'MSFT', name: 'Microsoft' },
@@ -27,7 +27,7 @@ const DEMO_QUOTES = [
     { name: 'Uber', symbol: 'UBER', current_price: 60.37, change: -0.18, percentage_change: -0.2973, day_high: 61.21, day_low: 59.79, day_open_price: 59.92, previous_close_price: 60.55 }
 ];
 
-// Summary Statistics from Cell 16 (2023-01-01 to 2026-03-29)
+// Summary Statistics from notebook
 const SUMMARY_STATS = [
     { ticker: 'AAPL', mean: 0.000997, std: 0.016085, min: -0.092456, max: 0.153289 },
     { ticker: 'AMZN', mean: 0.001242, std: 0.020105, min: -0.089791, max: 0.119770 },
@@ -42,7 +42,7 @@ const SUMMARY_STATS = [
     { ticker: 'UBER', mean: 0.001523, std: 0.023908, min: -0.096037, max: 0.147268 }
 ];
 
-// News Articles from Cell 6
+// News Articles
 const DEMO_NEWS = [
     {
         company_ticker: "AAPL",
@@ -150,15 +150,15 @@ const DEMO_NEWS = [
     }
 ];
 
-// Generate realistic historical series aligned with the notebook's summary stats and ending prices
-function generateHistoricalSeries() {
+// Generate strictly the PAST 1 YEAR of trading days (Dec 13, 2025 – Dec 13, 2026)
+function generateOneYearHistoricalSeries() {
     const dates = [];
-    const start = new Date('2023-01-03');
-    const end = new Date('2026-03-29');
+    const end = new Date('2026-12-13T12:00:00');
+    const start = new Date('2025-12-13T12:00:00');
     let curr = new Date(start);
     
-    // Seeded pseudo-random generator for consistent charts
-    let seed = 42;
+    // Deterministic seeded PRNG
+    let seed = 108;
     function rand() {
         seed = (seed * 16807) % 2147483647;
         return (seed - 1) / 2147483646;
@@ -170,10 +170,13 @@ function generateHistoricalSeries() {
         return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
     }
 
-    // Monthly sampling points for clean rendering (approx 39 months)
+    // Trading days over the past 12 months (~252 trading days)
     while (curr <= end) {
-        dates.push(curr.toISOString().split('T')[0]);
-        curr.setDate(curr.getDate() + 14); // Bi-weekly points
+        const day = curr.getDay();
+        if (day !== 0 && day !== 6) {
+            dates.push(curr.toISOString().split('T')[0]);
+        }
+        curr.setDate(curr.getDate() + 1);
     }
 
     const prices = {};
@@ -188,12 +191,12 @@ function generateHistoricalSeries() {
         series[n - 1] = endPrice;
         rets[0] = 0;
 
-        // Work backwards using mean and std from summary stats
+        // Work backwards over the 252 trading days using realistic daily mean and std
         for (let i = n - 2; i >= 0; i--) {
-            const biweeklyMean = stat.mean * 10;
-            const biweeklyStd = stat.std * Math.sqrt(10);
-            const r = biweeklyMean + randNormal() * biweeklyStd;
-            series[i] = Math.max(5, series[i + 1] / (1 + r));
+            // Clamp extreme synthetic outliers so Y-axis scales remain crisp and readable
+            const z = Math.max(-2.6, Math.min(2.6, randNormal()));
+            const r = stat.mean + z * stat.std;
+            series[i] = Math.max(10, series[i + 1] / (1 + r));
         }
         for (let i = 1; i < n; i++) {
             rets[i] = ((series[i] - series[i - 1]) / series[i - 1]) * 100;
@@ -204,8 +207,8 @@ function generateHistoricalSeries() {
 
     // 30-day indices data (DOW, Nasdaq, S&P 500)
     const indexDates = [];
-    const d30 = new Date('2026-11-14');
-    for (let i = 0; i < 22; i++) {
+    const d30 = new Date('2026-11-13T12:00:00');
+    for (let i = 0; i < 30; i++) {
         d30.setDate(d30.getDate() + 1);
         if (d30.getDay() !== 0 && d30.getDay() !== 6) {
             indexDates.push(d30.toISOString().split('T')[0]);
@@ -213,12 +216,12 @@ function generateHistoricalSeries() {
     }
     const indices = {
         dates: indexDates,
-        DOW: indexDates.map((_, i) => Number((0.15 * Math.sin(i / 2) + (i * 0.08)).toFixed(2))),
-        Nasdaq: indexDates.map((_, i) => Number((0.35 * Math.cos(i / 2) + (i * 0.12) - 0.4).toFixed(2))),
-        SP500: indexDates.map((_, i) => Number((0.22 * Math.sin(i / 2.2) + (i * 0.10) - 0.1).toFixed(2)))
+        DOW: indexDates.map((_, i) => Number((0.25 * Math.sin(i / 2) + (i * 0.08)).toFixed(2))),
+        Nasdaq: indexDates.map((_, i) => Number((0.45 * Math.cos(i / 2) + (i * 0.12) - 0.3).toFixed(2))),
+        SP500: indexDates.map((_, i) => Number((0.30 * Math.sin(i / 2.2) + (i * 0.10) - 0.1).toFixed(2)))
     };
 
     return { dates, prices, dailyReturns, indices };
 }
 
-const HISTORICAL_DATA = generateHistoricalSeries();
+const HISTORICAL_DATA = generateOneYearHistoricalSeries();

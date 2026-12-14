@@ -8,6 +8,14 @@ const CHART_COLORS = [
     '#ec4899', '#06b6d4', '#84cc16', '#f97316', '#6366f1', '#14b8a6'
 ];
 
+// Format YYYY-MM-DD into clean short labels (e.g. "Dec '25", "Jan '26", "Mar 15")
+function formatShortDate(isoDate, includeYear = true) {
+    const [y, m, d] = isoDate.split('-');
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const mon = months[parseInt(m, 10) - 1];
+    return includeYear ? `${mon} '${y.slice(2)}` : `${mon} ${parseInt(d, 10)}`;
+}
+
 // Initialize Dashboard
 document.addEventListener('DOMContentLoaded', () => {
     const savedKey = localStorage.getItem('finnhub_api_key');
@@ -70,11 +78,10 @@ function updateBanner(msg, isLive) {
     }
 }
 
-// Fetch Live Quotes & News directly from Finnhub REST API (Browser-compatible)
+// Fetch Live Quotes & News directly from Finnhub REST API
 async function fetchLiveFinnhubData(apiKey) {
     updateBanner('Fetching live quotes and news from Finnhub...', true);
     try {
-        // 1. Fetch quotes for all 11 tickers
         const quotePromises = COMPANIES.map(async (comp) => {
             const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${comp.symbol}&token=${apiKey}`);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -99,7 +106,6 @@ async function fetchLiveFinnhubData(apiKey) {
             document.getElementById('lastUpdated').textContent = `Live • ${new Date().toLocaleTimeString()}`;
         }
 
-        // 2. Fetch company news for the last 7 days
         const toDate = new Date().toISOString().split('T')[0];
         const fromDate = new Date(Date.now() - 7 * 86400000).toISOString().split('T')[0];
         
@@ -172,47 +178,67 @@ function renderIndicesChart() {
                     label: 'DOW (^DJI) % Change',
                     data: HISTORICAL_DATA.indices.DOW,
                     borderColor: '#3b82f6',
-                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
                     tension: 0.3,
-                    borderWidth: 2
+                    borderWidth: 2,
+                    pointRadius: 2
                 },
                 {
                     label: 'Nasdaq (^IXIC) % Change',
                     data: HISTORICAL_DATA.indices.Nasdaq,
                     borderColor: '#10b981',
-                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
                     tension: 0.3,
-                    borderWidth: 2
+                    borderWidth: 2,
+                    pointRadius: 2
                 },
                 {
                     label: 'S&P 500 (^GSPC) % Change',
                     data: HISTORICAL_DATA.indices.SP500,
                     borderColor: '#f59e0b',
-                    backgroundColor: 'rgba(245, 158, 11, 0.1)',
                     tension: 0.3,
-                    borderWidth: 2
+                    borderWidth: 2,
+                    pointRadius: 2
                 }
             ]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
             plugins: {
-                legend: { labels: { color: '#f8fafc' } },
-                tooltip: { mode: 'index', intersect: false }
+                legend: { labels: { color: '#f8fafc', boxWidth: 12, font: { size: 11 } } },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y >= 0 ? '+' : ''}${ctx.parsed.y.toFixed(2)}%`
+                    }
+                }
             },
             scales: {
-                x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
+                x: {
+                    ticks: {
+                        color: '#94a3b8',
+                        maxRotation: 0,
+                        autoSkip: true,
+                        maxTicksLimit: 8,
+                        callback: function(val) {
+                            return formatShortDate(this.getLabelForValue(val), false);
+                        }
+                    },
+                    grid: { color: 'rgba(51, 65, 85, 0.5)' }
+                },
                 y: {
-                    ticks: { color: '#94a3b8', callback: val => val + '%' },
-                    grid: { color: '#334155' }
+                    ticks: {
+                        color: '#94a3b8',
+                        maxTicksLimit: 6,
+                        callback: val => (val > 0 ? '+' : '') + val.toFixed(1) + '%'
+                    },
+                    grid: { color: 'rgba(51, 65, 85, 0.5)' }
                 }
             }
         }
     });
 }
 
-// Render Section 3A: Stock Price Chart (All Normalized vs Individual Ticker)
+// Render Section 3A: Past 1-Year Stock Price Chart
 function renderStockPriceChart(selectedTicker) {
     const ctx = document.getElementById('stockPriceChart').getContext('2d');
     const titleEl = document.getElementById('priceChartTitle');
@@ -220,31 +246,33 @@ function renderStockPriceChart(selectedTicker) {
 
     let datasets = [];
     if (selectedTicker === 'ALL') {
-        titleEl.textContent = 'Combined Stock Performance — Cumulative % Return (2023 – 2026)';
+        titleEl.textContent = '1-Year Cumulative Return (%) — All Tickers';
         datasets = COMPANIES.map((comp, idx) => {
             const raw = HISTORICAL_DATA.prices[comp.symbol];
             const base = raw[0];
-            const normalized = raw.map(p => Number((((p - base) / base) * 100).toFixed(1)));
+            const normalized = raw.map(p => Number((((p - base) / base) * 100).toFixed(2)));
             return {
                 label: comp.symbol,
                 data: normalized,
                 borderColor: CHART_COLORS[idx % CHART_COLORS.length],
-                borderWidth: 1.8,
+                borderWidth: 1.75,
                 pointRadius: 0,
-                tension: 0.25
+                pointHoverRadius: 4,
+                tension: 0.2
             };
         });
     } else {
-        titleEl.textContent = `Historical Stock Price for ${selectedTicker} ($ USD)`;
+        titleEl.textContent = `1-Year Historical Close Price — ${selectedTicker} ($ USD)`;
         datasets = [{
-            label: `${selectedTicker} Close Price ($)`,
+            label: `${selectedTicker} Close Price`,
             data: HISTORICAL_DATA.prices[selectedTicker],
             borderColor: '#3b82f6',
-            backgroundColor: 'rgba(59, 130, 246, 0.15)',
+            backgroundColor: 'rgba(59, 130, 246, 0.14)',
             fill: true,
             borderWidth: 2.2,
-            pointRadius: 1.5,
-            tension: 0.25
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            tension: 0.2
         }];
     }
 
@@ -257,28 +285,65 @@ function renderStockPriceChart(selectedTicker) {
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
             plugins: {
-                legend: { labels: { color: '#f8fafc', boxWidth: 12 } },
-                tooltip: { mode: 'index', intersect: false }
+                legend: {
+                    display: true,
+                    position: 'top',
+                    labels: {
+                        color: '#f8fafc',
+                        boxWidth: 10,
+                        padding: 10,
+                        font: { size: 11 }
+                    }
+                },
+                tooltip: {
+                    callbacks: {
+                        title: items => `Date: ${items[0].label}`,
+                        label: ctx => {
+                            const val = ctx.parsed.y;
+                            return selectedTicker === 'ALL'
+                                ? `${ctx.dataset.label}: ${val >= 0 ? '+' : ''}${val.toFixed(1)}%`
+                                : `${ctx.dataset.label}: $${val.toFixed(2)}`;
+                        }
+                    }
+                }
             },
             scales: {
-                x: { ticks: { color: '#94a3b8', maxTicksLimit: 10 }, grid: { color: '#334155' } },
-                y: {
+                x: {
                     ticks: {
                         color: '#94a3b8',
-                        callback: val => selectedTicker === 'ALL' ? val + '%' : '$' + val
+                        maxRotation: 0,
+                        autoSkip: true,
+                        maxTicksLimit: 7,
+                        font: { size: 11 },
+                        callback: function(val) {
+                            return formatShortDate(this.getLabelForValue(val), true);
+                        }
                     },
-                    grid: { color: '#334155' }
+                    grid: { color: 'rgba(51, 65, 85, 0.45)' }
+                },
+                y: {
+                    grace: '8%',
+                    ticks: {
+                        color: '#94a3b8',
+                        maxTicksLimit: 6,
+                        font: { size: 11 },
+                        callback: val => selectedTicker === 'ALL'
+                            ? `${val > 0 ? '+' : ''}${Math.round(val)}%`
+                            : `$${val.toFixed(0)}`
+                    },
+                    grid: { color: 'rgba(51, 65, 85, 0.45)' }
                 }
             }
         }
     });
 }
 
-// Render Section 3B: Daily Returns Chart
+// Render Section 3B: Past 1-Year Daily Returns Chart
 function renderDailyReturnsChart(ticker) {
     const ctx = document.getElementById('dailyReturnsChart').getContext('2d');
-    document.getElementById('returnsChartTitle').textContent = `Periodic Returns (%) for ${ticker}`;
+    document.getElementById('returnsChartTitle').textContent = `1-Year Daily Returns (%) — ${ticker}`;
     if (dailyReturnsChartInstance) dailyReturnsChartInstance.destroy();
 
     const rets = HISTORICAL_DATA.dailyReturns[ticker];
@@ -287,22 +352,49 @@ function renderDailyReturnsChart(ticker) {
         data: {
             labels: HISTORICAL_DATA.dates,
             datasets: [{
-                label: `${ticker} Return (%)`,
+                label: `${ticker} Daily Return`,
                 data: rets,
-                backgroundColor: rets.map(v => v >= 0 ? 'rgba(16, 185, 129, 0.75)' : 'rgba(239, 68, 68, 0.75)')
+                backgroundColor: rets.map(v => v >= 0 ? 'rgba(16, 185, 129, 0.85)' : 'rgba(239, 68, 68, 0.85)'),
+                barPercentage: 0.9,
+                categoryPercentage: 0.9
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
             plugins: {
-                legend: { display: false }
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        title: items => `Date: ${items[0].label}`,
+                        label: ctx => `${ticker} Daily Return: ${ctx.parsed.y >= 0 ? '+' : ''}${ctx.parsed.y.toFixed(2)}%`
+                    }
+                }
             },
             scales: {
-                x: { ticks: { color: '#94a3b8', maxTicksLimit: 10 }, grid: { display: false } },
+                x: {
+                    ticks: {
+                        color: '#94a3b8',
+                        maxRotation: 0,
+                        autoSkip: true,
+                        maxTicksLimit: 7,
+                        font: { size: 11 },
+                        callback: function(val) {
+                            return formatShortDate(this.getLabelForValue(val), true);
+                        }
+                    },
+                    grid: { display: false }
+                },
                 y: {
-                    ticks: { color: '#94a3b8', callback: val => val + '%' },
-                    grid: { color: '#334155' }
+                    grace: '10%',
+                    ticks: {
+                        color: '#94a3b8',
+                        maxTicksLimit: 6,
+                        font: { size: 11 },
+                        callback: val => `${val > 0 ? '+' : ''}${val.toFixed(1)}%`
+                    },
+                    grid: { color: 'rgba(51, 65, 85, 0.45)' }
                 }
             }
         }

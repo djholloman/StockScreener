@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Market & Tech Stock Dashboard</title>
     <link rel="stylesheet" href="style.css">
-    <!-- Chart.js for interactive line charts -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
@@ -13,10 +12,10 @@
         <div class="container header-content">
             <div>
                 <h1>Market & Tech Stock Dashboard</h1>
-                <p class="subtitle">Real-time quotes, historical trends, daily returns & latest news</p>
+                <p class="subtitle">Real-time quotes, 1-year historical trends, daily returns & latest news</p>
             </div>
             <div class="api-controls">
-                <input type="password" id="finnhubKey" placeholder="Enter Finnhub API Key (Optional)" title="Enter your Finnhub API key for live quotes and news, or use built-in demo data">
+                <input type="password" id="finnhubKey" placeholder="Enter Finnhub API Key (Optional)" title="Enter your Finnhub API key for live quotes and news">
                 <button id="saveKeyBtn" class="btn primary">Load Live Data</button>
                 <button id="demoBtn" class="btn secondary">Use Demo Data</button>
             </div>
@@ -44,19 +43,21 @@
                 <h2>2. Major Market Indices (30-Day Trend)</h2>
                 <span class="badge">DOW • NASDAQ • S&P 500</span>
             </div>
-            <div class="card chart-card">
-                <canvas id="indicesChart"></canvas>
+            <div class="card chart-card compact-chart">
+                <div class="chart-wrapper">
+                    <canvas id="indicesChart"></canvas>
+                </div>
             </div>
         </section>
 
-        <!-- Section 3: Combined Stock Prices & Individual Charts -->
-        <section class="dashboard-section">
+        <!-- Section 3: Historical Stock Prices & Daily Returns (Past 1 Year) -->
+        <section class="dashboard-section" id="historicalSection">
             <div class="section-header">
-                <h2>3. Historical Stock Prices & Daily Returns Analysis</h2>
+                <h2>3. Past 1-Year Stock Prices & Daily Returns</h2>
                 <div class="controls">
                     <label for="tickerSelect">Inspect Ticker:</label>
                     <select id="tickerSelect">
-                        <option value="ALL">All Tickers (Normalized % Growth)</option>
+                        <option value="ALL">All Tickers (1-Yr Normalized % Growth)</option>
                         <option value="AAPL">AAPL - Apple</option>
                         <option value="MSFT">MSFT - Microsoft</option>
                         <option value="NVDA">NVDA - NVIDIA</option>
@@ -74,18 +75,22 @@
             
             <div class="grid-2-col">
                 <div class="card chart-card">
-                    <h3 id="priceChartTitle">Normalized Cumulative Return (2023 – 2026)</h3>
-                    <canvas id="stockPriceChart"></canvas>
+                    <h3 id="priceChartTitle">1-Year Cumulative Return (Dec 2025 – Dec 2026)</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="stockPriceChart"></canvas>
+                    </div>
                 </div>
                 <div class="card chart-card">
-                    <h3 id="returnsChartTitle">Daily Returns Distribution (AAPL)</h3>
-                    <canvas id="dailyReturnsChart"></canvas>
+                    <h3 id="returnsChartTitle">1-Year Daily Returns (%) — AAPL</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="dailyReturnsChart"></canvas>
+                    </div>
                 </div>
             </div>
 
             <!-- Summary Statistics Table -->
             <div class="card table-card">
-                <h3>Daily Returns Summary Statistics (2023 – 2026)</h3>
+                <h3>Daily Returns Summary Statistics</h3>
                 <div class="table-responsive">
                     <table id="summaryTable">
                         <thead>
