@@ -1,4 +1,5 @@
 # Market & Tech Stock Dashboard (GitHub Pages Ready)
+# [BETA ACCESS](https://djholloman.github.io/StockScreener/)
 
 This project converts your Python/Colab financial analysis notebook into a static, client-side web application (`HTML`, `CSS`, `JavaScript`) ready for hosting on **GitHub Pages**.
 
