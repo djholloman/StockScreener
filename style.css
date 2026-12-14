@@ -78,7 +78,7 @@ input[type="password"], input[type="text"], select {
 }
 
 input[type="password"] {
-    width: 225px;
+    width: 220px;
 }
 
 input[type="password"]:focus, input[type="text"]:focus, select:focus {
@@ -337,8 +337,39 @@ h2 {
 h3 {
     font-size: 0.95rem;
     font-weight: 600;
-    margin-bottom: 10px;
+    margin-bottom: 0;
     color: var(--text-primary);
+}
+
+.card-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+
+.timeframe-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+}
+
+.range-select {
+    padding: 5px 9px;
+    font-size: 0.78rem;
+    background-color: var(--bg-color);
+    border: 1px solid #475569;
+    border-radius: 6px;
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.range-select:hover, .range-select:focus {
+    border-color: var(--accent);
 }
 
 .badge {
