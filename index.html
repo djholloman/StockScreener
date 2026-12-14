@@ -12,24 +12,50 @@
         <div class="container header-content">
             <div>
                 <h1>Market & Tech Stock Dashboard</h1>
-                <p class="subtitle">Real-time quotes, 1-year historical trends, daily returns & latest news</p>
+                <p class="subtitle">Search any stock ticker via Finnhub, track quotes, inspect 1-year trends & read news</p>
             </div>
             <div class="api-controls">
-                <input type="password" id="finnhubKey" placeholder="Enter Finnhub API Key (Optional)" title="Enter your Finnhub API key for live quotes and news">
-                <button id="saveKeyBtn" class="btn primary">Load Live Data</button>
-                <button id="demoBtn" class="btn secondary">Use Demo Data</button>
+                <input type="password" id="finnhubKey" placeholder="Finnhub API Key (for search & live data)" title="Enter your Finnhub API key to search any ticker and load live quotes/news">
+                <button id="saveKeyBtn" class="btn primary">Connect API</button>
+                <button id="demoBtn" class="btn secondary">Reset Watchlist</button>
             </div>
         </div>
         <div id="statusBanner" class="status-banner">
-            Showing sample data from notebook. Enter your Finnhub API key above for live quotes & news.
+            Watchlist loaded with sample snapshot data. Enter a Finnhub API key above to search any stock and pull live quotes & news.
         </div>
     </header>
 
     <main class="container">
-        <!-- Section 1: Live Stock Quotes -->
+        <!-- Dynamic Stock Search & Watchlist Builder -->
+        <section class="dashboard-section search-section">
+            <div class="card search-card">
+                <div class="search-header">
+                    <div>
+                        <h2>Search & Add Any Stock</h2>
+                        <p class="hint">Type a ticker or company name (e.g., <strong>AMD</strong>, <strong>COIN</strong>, <strong>SHOP</strong>, <strong>COST</strong>, <strong>ARM</strong>) to search Finnhub's symbol directory or add directly.</p>
+                    </div>
+                    <div class="watchlist-count" id="watchlistCount">11 stocks in watchlist</div>
+                </div>
+
+                <div class="search-bar-row">
+                    <div class="search-input-wrap">
+                        <input type="text" id="stockSearchInput" placeholder="Search ticker or company name (e.g. NVDA, Shopify, COIN)..." autocomplete="off">
+                        <div id="searchDropdown" class="search-dropdown hidden"></div>
+                    </div>
+                    <button id="addCustomTickerBtn" class="btn primary">+ Add / Select Ticker</button>
+                </div>
+
+                <div class="active-watchlist-bar">
+                    <span class="watchlist-label">Active Watchlist (click to inspect, × to remove):</span>
+                    <div id="watchlistChips" class="watchlist-chips"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 1: Stock Quotes -->
         <section class="dashboard-section">
             <div class="section-header">
-                <h2>1. Stock Quotes & Daily Changes</h2>
+                <h2>1. Watchlist Quotes & Daily Changes</h2>
                 <span class="badge" id="lastUpdated">Snapshot Data</span>
             </div>
             <div class="quotes-grid" id="quotesGrid">
@@ -57,31 +83,20 @@
                 <div class="controls">
                     <label for="tickerSelect">Inspect Ticker:</label>
                     <select id="tickerSelect">
-                        <option value="ALL">All Tickers (1-Yr Normalized % Growth)</option>
-                        <option value="AAPL">AAPL - Apple</option>
-                        <option value="MSFT">MSFT - Microsoft</option>
-                        <option value="NVDA">NVDA - NVIDIA</option>
-                        <option value="GOOGL">GOOGL - Google</option>
-                        <option value="AMZN">AMZN - Amazon</option>
-                        <option value="META">META - Meta</option>
-                        <option value="PLTR">PLTR - Palantir</option>
-                        <option value="TSLA">TSLA - Tesla</option>
-                        <option value="NFLX">NFLX - Netflix</option>
-                        <option value="DIS">DIS - Disney</option>
-                        <option value="UBER">UBER - Uber</option>
+                        <!-- Dynamically populated from active watchlist -->
                     </select>
                 </div>
             </div>
             
             <div class="grid-2-col">
                 <div class="card chart-card">
-                    <h3 id="priceChartTitle">1-Year Cumulative Return (Dec 2025 – Dec 2026)</h3>
+                    <h3 id="priceChartTitle">1-Year Cumulative Return (%) — Watchlist</h3>
                     <div class="chart-wrapper">
                         <canvas id="stockPriceChart"></canvas>
                     </div>
                 </div>
                 <div class="card chart-card">
-                    <h3 id="returnsChartTitle">1-Year Daily Returns (%) — AAPL</h3>
+                    <h3 id="returnsChartTitle">1-Year Daily Returns (%)</h3>
                     <div class="chart-wrapper">
                         <canvas id="dailyReturnsChart"></canvas>
                     </div>
@@ -117,18 +132,7 @@
                 <div class="controls">
                     <label for="newsFilter">Filter by Ticker:</label>
                     <select id="newsFilter">
-                        <option value="ALL">All Companies</option>
-                        <option value="AAPL">AAPL</option>
-                        <option value="MSFT">MSFT</option>
-                        <option value="NVDA">NVDA</option>
-                        <option value="GOOGL">GOOGL</option>
-                        <option value="AMZN">AMZN</option>
-                        <option value="META">META</option>
-                        <option value="PLTR">PLTR</option>
-                        <option value="TSLA">TSLA</option>
-                        <option value="NFLX">NFLX</option>
-                        <option value="DIS">DIS</option>
-                        <option value="UBER">UBER</option>
+                        <!-- Dynamically populated from active watchlist -->
                     </select>
                 </div>
             </div>

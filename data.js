@@ -1,5 +1,5 @@
-// Snapshot & 1-Year Historical Dataset
-const COMPANIES = [
+// Default Watchlist & Data Helpers
+const DEFAULT_COMPANIES = [
     { symbol: 'AAPL', name: 'Apple' },
     { symbol: 'MSFT', name: 'Microsoft' },
     { symbol: 'NVDA', name: 'NVIDIA' },
@@ -13,36 +13,34 @@ const COMPANIES = [
     { symbol: 'UBER', name: 'Uber' }
 ];
 
-const DEMO_QUOTES = [
-    { name: 'Apple', symbol: 'AAPL', current_price: 338.65, change: -2.78, percentage_change: -0.8142, day_high: 342.35, day_low: 338.15, day_open_price: 341.42, previous_close_price: 341.43 },
-    { name: 'NVIDIA', symbol: 'NVDA', current_price: 127.53, change: 1.96, percentage_change: 1.5609, day_high: 128.92, day_low: 123.88, day_open_price: 125.35, previous_close_price: 125.57 },
-    { name: 'Microsoft', symbol: 'MSFT', current_price: 439.91, change: -1.69, percentage_change: -0.3827, day_high: 443.25, day_low: 435.70, day_open_price: 436.99, previous_close_price: 441.60 },
-    { name: 'Google', symbol: 'GOOGL', current_price: 268.85, change: -3.13, percentage_change: -1.1508, day_high: 269.72, day_low: 262.07, day_open_price: 266.22, previous_close_price: 271.98 },
-    { name: 'Amazon', symbol: 'AMZN', current_price: 252.39, change: 2.50, percentage_change: 1.0004, day_high: 255.90, day_low: 250.60, day_open_price: 251.09, previous_close_price: 249.89 },
-    { name: 'Meta', symbol: 'META', current_price: 687.34, change: 38.00, percentage_change: 5.8521, day_high: 688.00, day_low: 660.53, day_open_price: 668.05, previous_close_price: 649.34 },
-    { name: 'Palantir', symbol: 'PLTR', current_price: 179.83, change: -1.04, percentage_change: -0.5750, day_high: 181.00, day_low: 173.11, day_open_price: 178.29, previous_close_price: 180.87 },
-    { name: 'Tesla', symbol: 'TSLA', current_price: 349.17, change: 1.30, percentage_change: 0.3737, day_high: 352.95, day_low: 343.60, day_open_price: 345.82, previous_close_price: 347.87 },
-    { name: 'Netflix', symbol: 'NFLX', current_price: 61.89, change: 1.90, percentage_change: 3.1672, day_high: 62.71, day_low: 58.81, day_open_price: 59.35, previous_close_price: 59.99 },
-    { name: 'Disney', symbol: 'DIS', current_price: 131.70, change: -0.71, percentage_change: -0.5362, day_high: 133.74, day_low: 131.55, day_open_price: 132.51, previous_close_price: 132.41 },
-    { name: 'Uber', symbol: 'UBER', current_price: 60.37, change: -0.18, percentage_change: -0.2973, day_high: 61.21, day_low: 59.79, day_open_price: 59.92, previous_close_price: 60.55 }
-];
+const DEMO_QUOTES_MAP = {
+    AAPL: { name: 'Apple', symbol: 'AAPL', current_price: 338.65, change: -2.78, percentage_change: -0.8142, day_high: 342.35, day_low: 338.15, day_open_price: 341.42, previous_close_price: 341.43 },
+    NVDA: { name: 'NVIDIA', symbol: 'NVDA', current_price: 127.53, change: 1.96, percentage_change: 1.5609, day_high: 128.92, day_low: 123.88, day_open_price: 125.35, previous_close_price: 125.57 },
+    MSFT: { name: 'Microsoft', symbol: 'MSFT', current_price: 439.91, change: -1.69, percentage_change: -0.3827, day_high: 443.25, day_low: 435.70, day_open_price: 436.99, previous_close_price: 441.60 },
+    GOOGL: { name: 'Google', symbol: 'GOOGL', current_price: 268.85, change: -3.13, percentage_change: -1.1508, day_high: 269.72, day_low: 262.07, day_open_price: 266.22, previous_close_price: 271.98 },
+    AMZN: { name: 'Amazon', symbol: 'AMZN', current_price: 252.39, change: 2.50, percentage_change: 1.0004, day_high: 255.90, day_low: 250.60, day_open_price: 251.09, previous_close_price: 249.89 },
+    META: { name: 'Meta', symbol: 'META', current_price: 687.34, change: 38.00, percentage_change: 5.8521, day_high: 688.00, day_low: 660.53, day_open_price: 668.05, previous_close_price: 649.34 },
+    PLTR: { name: 'Palantir', symbol: 'PLTR', current_price: 179.83, change: -1.04, percentage_change: -0.5750, day_high: 181.00, day_low: 173.11, day_open_price: 178.29, previous_close_price: 180.87 },
+    TSLA: { name: 'Tesla', symbol: 'TSLA', current_price: 349.17, change: 1.30, percentage_change: 0.3737, day_high: 352.95, day_low: 343.60, day_open_price: 345.82, previous_close_price: 347.87 },
+    NFLX: { name: 'Netflix', symbol: 'NFLX', current_price: 61.89, change: 1.90, percentage_change: 3.1672, day_high: 62.71, day_low: 58.81, day_open_price: 59.35, previous_close_price: 59.99 },
+    DIS: { name: 'Disney', symbol: 'DIS', current_price: 131.70, change: -0.71, percentage_change: -0.5362, day_high: 133.74, day_low: 131.55, day_open_price: 132.51, previous_close_price: 132.41 },
+    UBER: { name: 'Uber', symbol: 'UBER', current_price: 60.37, change: -0.18, percentage_change: -0.2973, day_high: 61.21, day_low: 59.79, day_open_price: 59.92, previous_close_price: 60.55 }
+};
 
-// Summary Statistics from notebook
-const SUMMARY_STATS = [
-    { ticker: 'AAPL', mean: 0.000997, std: 0.016085, min: -0.092456, max: 0.153289 },
-    { ticker: 'AMZN', mean: 0.001242, std: 0.020105, min: -0.089791, max: 0.119770 },
-    { ticker: 'DIS',  mean: 0.000226, std: 0.017342, min: -0.095132, max: 0.118943 },
-    { ticker: 'GOOGL',mean: 0.001576, std: 0.018830, min: -0.095094, max: 0.102244 },
-    { ticker: 'META', mean: 0.002070, std: 0.024154, min: -0.113348, max: 0.232824 },
-    { ticker: 'MSFT', mean: 0.000639, std: 0.015193, min: -0.099931, max: 0.101337 },
-    { ticker: 'NFLX', mean: 0.001656, std: 0.021676, min: -0.100681, max: 0.160548 },
-    { ticker: 'NVDA', mean: 0.003518, std: 0.031083, min: -0.169682, max: 0.243696 },
-    { ticker: 'PLTR', mean: 0.004681, std: 0.041650, min: -0.151130, max: 0.308014 },
-    { ticker: 'TSLA', mean: 0.002166, std: 0.036946, min: -0.154262, max: 0.226900 },
-    { ticker: 'UBER', mean: 0.001523, std: 0.023908, min: -0.096037, max: 0.147268 }
-];
+const SUMMARY_STATS_MAP = {
+    AAPL: { ticker: 'AAPL', mean: 0.000997, std: 0.016085, min: -0.092456, max: 0.153289 },
+    AMZN: { ticker: 'AMZN', mean: 0.001242, std: 0.020105, min: -0.089791, max: 0.119770 },
+    DIS:  { ticker: 'DIS',  mean: 0.000226, std: 0.017342, min: -0.095132, max: 0.118943 },
+    GOOGL:{ ticker: 'GOOGL',mean: 0.001576, std: 0.018830, min: -0.095094, max: 0.102244 },
+    META: { ticker: 'META', mean: 0.002070, std: 0.024154, min: -0.113348, max: 0.232824 },
+    MSFT: { ticker: 'MSFT', mean: 0.000639, std: 0.015193, min: -0.099931, max: 0.101337 },
+    NFLX: { ticker: 'NFLX', mean: 0.001656, std: 0.021676, min: -0.100681, max: 0.160548 },
+    NVDA: { ticker: 'NVDA', mean: 0.003518, std: 0.031083, min: -0.169682, max: 0.243696 },
+    PLTR: { ticker: 'PLTR', mean: 0.004681, std: 0.041650, min: -0.151130, max: 0.308014 },
+    TSLA: { ticker: 'TSLA', mean: 0.002166, std: 0.036946, min: -0.154262, max: 0.226900 },
+    UBER: { ticker: 'UBER', mean: 0.001523, std: 0.023908, min: -0.096037, max: 0.147268 }
+};
 
-// News Articles
 const DEMO_NEWS = [
     {
         company_ticker: "AAPL",
@@ -150,15 +148,41 @@ const DEMO_NEWS = [
     }
 ];
 
-// Generate strictly the PAST 1 YEAR of trading days (Dec 13, 2025 – Dec 13, 2026)
-function generateOneYearHistoricalSeries() {
+function hashSymbol(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+    }
+    return Math.abs(h) % 2147483646 + 1;
+}
+
+function getOneYearDates() {
     const dates = [];
     const end = new Date('2026-12-13T12:00:00');
     const start = new Date('2025-12-13T12:00:00');
     let curr = new Date(start);
-    
-    // Deterministic seeded PRNG
-    let seed = 108;
+    while (curr <= end) {
+        const day = curr.getDay();
+        if (day !== 0 && day !== 6) {
+            dates.push(curr.toISOString().split('T')[0]);
+        }
+        curr.setDate(curr.getDate() + 1);
+    }
+    return dates;
+}
+
+const ONE_YEAR_DATES = getOneYearDates();
+
+// Generate 1-year series for any symbol (using real quote if fetched, or deterministic fallback)
+function buildSeriesForSymbol(symbol, endPriceOverride = null) {
+    const knownQuote = DEMO_QUOTES_MAP[symbol];
+    const endPrice = endPriceOverride || (knownQuote ? knownQuote.current_price : (45 + (hashSymbol(symbol) % 320)));
+    const knownStat = SUMMARY_STATS_MAP[symbol];
+    const mean = knownStat ? knownStat.mean : (0.0004 + ((hashSymbol(symbol + 'm') % 30) / 10000));
+    const std = knownStat ? knownStat.std : (0.015 + ((hashSymbol(symbol + 's') % 25) / 1000));
+
+    let seed = hashSymbol(symbol);
     function rand() {
         seed = (seed * 16807) % 2147483647;
         return (seed - 1) / 2147483646;
@@ -170,42 +194,34 @@ function generateOneYearHistoricalSeries() {
         return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
     }
 
-    // Trading days over the past 12 months (~252 trading days)
-    while (curr <= end) {
-        const day = curr.getDay();
-        if (day !== 0 && day !== 6) {
-            dates.push(curr.toISOString().split('T')[0]);
-        }
-        curr.setDate(curr.getDate() + 1);
+    const n = ONE_YEAR_DATES.length;
+    const series = new Array(n);
+    const rets = new Array(n);
+    series[n - 1] = Number(endPrice);
+    rets[0] = 0;
+
+    for (let i = n - 2; i >= 0; i--) {
+        const z = Math.max(-2.6, Math.min(2.6, randNormal()));
+        const r = mean + z * std;
+        series[i] = Math.max(5, series[i + 1] / (1 + r));
+    }
+    for (let i = 1; i < n; i++) {
+        rets[i] = ((series[i] - series[i - 1]) / series[i - 1]) * 100;
     }
 
-    const prices = {};
-    const dailyReturns = {};
+    const cleanPrices = series.map(p => Number(p.toFixed(2)));
+    const cleanRets = rets.map(r => Number(r.toFixed(2)));
+    const minRet = knownStat ? knownStat.min : Math.min(...cleanRets.slice(1)) / 100;
+    const maxRet = knownStat ? knownStat.max : Math.max(...cleanRets.slice(1)) / 100;
 
-    SUMMARY_STATS.forEach(stat => {
-        const quote = DEMO_QUOTES.find(q => q.symbol === stat.ticker);
-        const endPrice = quote ? quote.current_price : 150;
-        const n = dates.length;
-        const series = new Array(n);
-        const rets = new Array(n);
-        series[n - 1] = endPrice;
-        rets[0] = 0;
+    return {
+        prices: cleanPrices,
+        dailyReturns: cleanRets,
+        stats: { ticker: symbol, mean, std, min: minRet, max: maxRet }
+    };
+}
 
-        // Work backwards over the 252 trading days using realistic daily mean and std
-        for (let i = n - 2; i >= 0; i--) {
-            // Clamp extreme synthetic outliers so Y-axis scales remain crisp and readable
-            const z = Math.max(-2.6, Math.min(2.6, randNormal()));
-            const r = stat.mean + z * stat.std;
-            series[i] = Math.max(10, series[i + 1] / (1 + r));
-        }
-        for (let i = 1; i < n; i++) {
-            rets[i] = ((series[i] - series[i - 1]) / series[i - 1]) * 100;
-        }
-        prices[stat.ticker] = series.map(p => Number(p.toFixed(2)));
-        dailyReturns[stat.ticker] = rets.map(r => Number(r.toFixed(2)));
-    });
-
-    // 30-day indices data (DOW, Nasdaq, S&P 500)
+function getIndices30Day() {
     const indexDates = [];
     const d30 = new Date('2026-11-13T12:00:00');
     for (let i = 0; i < 30; i++) {
@@ -214,14 +230,12 @@ function generateOneYearHistoricalSeries() {
             indexDates.push(d30.toISOString().split('T')[0]);
         }
     }
-    const indices = {
+    return {
         dates: indexDates,
         DOW: indexDates.map((_, i) => Number((0.25 * Math.sin(i / 2) + (i * 0.08)).toFixed(2))),
         Nasdaq: indexDates.map((_, i) => Number((0.45 * Math.cos(i / 2) + (i * 0.12) - 0.3).toFixed(2))),
         SP500: indexDates.map((_, i) => Number((0.30 * Math.sin(i / 2.2) + (i * 0.10) - 0.1).toFixed(2)))
     };
-
-    return { dates, prices, dailyReturns, indices };
 }
 
-const HISTORICAL_DATA = generateOneYearHistoricalSeries();
+const INDICES_30D = getIndices30Day();
