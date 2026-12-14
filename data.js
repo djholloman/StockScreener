@@ -14,17 +14,17 @@ const DEFAULT_COMPANIES = [
 ];
 
 const DEMO_QUOTES_MAP = {
-    AAPL: { name: 'Apple', symbol: 'AAPL', current_price: 338.65, change: -2.78, percentage_change: -0.8142, day_high: 342.35, day_low: 338.15, day_open_price: 341.42, previous_close_price: 341.43 },
-    NVDA: { name: 'NVIDIA', symbol: 'NVDA', current_price: 127.53, change: 1.96, percentage_change: 1.5609, day_high: 128.92, day_low: 123.88, day_open_price: 125.35, previous_close_price: 125.57 },
-    MSFT: { name: 'Microsoft', symbol: 'MSFT', current_price: 439.91, change: -1.69, percentage_change: -0.3827, day_high: 443.25, day_low: 435.70, day_open_price: 436.99, previous_close_price: 441.60 },
-    GOOGL: { name: 'Google', symbol: 'GOOGL', current_price: 268.85, change: -3.13, percentage_change: -1.1508, day_high: 269.72, day_low: 262.07, day_open_price: 266.22, previous_close_price: 271.98 },
-    AMZN: { name: 'Amazon', symbol: 'AMZN', current_price: 252.39, change: 2.50, percentage_change: 1.0004, day_high: 255.90, day_low: 250.60, day_open_price: 251.09, previous_close_price: 249.89 },
-    META: { name: 'Meta', symbol: 'META', current_price: 687.34, change: 38.00, percentage_change: 5.8521, day_high: 688.00, day_low: 660.53, day_open_price: 668.05, previous_close_price: 649.34 },
-    PLTR: { name: 'Palantir', symbol: 'PLTR', current_price: 179.83, change: -1.04, percentage_change: -0.5750, day_high: 181.00, day_low: 173.11, day_open_price: 178.29, previous_close_price: 180.87 },
-    TSLA: { name: 'Tesla', symbol: 'TSLA', current_price: 349.17, change: 1.30, percentage_change: 0.3737, day_high: 352.95, day_low: 343.60, day_open_price: 345.82, previous_close_price: 347.87 },
-    NFLX: { name: 'Netflix', symbol: 'NFLX', current_price: 61.89, change: 1.90, percentage_change: 3.1672, day_high: 62.71, day_low: 58.81, day_open_price: 59.35, previous_close_price: 59.99 },
-    DIS: { name: 'Disney', symbol: 'DIS', current_price: 131.70, change: -0.71, percentage_change: -0.5362, day_high: 133.74, day_low: 131.55, day_open_price: 132.51, previous_close_price: 132.41 },
-    UBER: { name: 'Uber', symbol: 'UBER', current_price: 60.37, change: -0.18, percentage_change: -0.2973, day_high: 61.21, day_low: 59.79, day_open_price: 59.92, previous_close_price: 60.55 }
+    AAPL: { name: 'Apple', symbol: 'AAPL', current_price: 338.65, change: -2.78, percentage_change: -0.8142, day_high: 342.35, day_low: 338.15, day_open_price: 341.42, previous_close_price: 341.43, isLive: false },
+    NVDA: { name: 'NVIDIA', symbol: 'NVDA', current_price: 127.53, change: 1.96, percentage_change: 1.5609, day_high: 128.92, day_low: 123.88, day_open_price: 125.35, previous_close_price: 125.57, isLive: false },
+    MSFT: { name: 'Microsoft', symbol: 'MSFT', current_price: 439.91, change: -1.69, percentage_change: -0.3827, day_high: 443.25, day_low: 435.70, day_open_price: 436.99, previous_close_price: 441.60, isLive: false },
+    GOOGL: { name: 'Google', symbol: 'GOOGL', current_price: 268.85, change: -3.13, percentage_change: -1.1508, day_high: 269.72, day_low: 262.07, day_open_price: 266.22, previous_close_price: 271.98, isLive: false },
+    AMZN: { name: 'Amazon', symbol: 'AMZN', current_price: 252.39, change: 2.50, percentage_change: 1.0004, day_high: 255.90, day_low: 250.60, day_open_price: 251.09, previous_close_price: 249.89, isLive: false },
+    META: { name: 'Meta', symbol: 'META', current_price: 687.34, change: 38.00, percentage_change: 5.8521, day_high: 688.00, day_low: 660.53, day_open_price: 668.05, previous_close_price: 649.34, isLive: false },
+    PLTR: { name: 'Palantir', symbol: 'PLTR', current_price: 179.83, change: -1.04, percentage_change: -0.5750, day_high: 181.00, day_low: 173.11, day_open_price: 178.29, previous_close_price: 180.87, isLive: false },
+    TSLA: { name: 'Tesla', symbol: 'TSLA', current_price: 349.17, change: 1.30, percentage_change: 0.3737, day_high: 352.95, day_low: 343.60, day_open_price: 345.82, previous_close_price: 347.87, isLive: false },
+    NFLX: { name: 'Netflix', symbol: 'NFLX', current_price: 61.89, change: 1.90, percentage_change: 3.1672, day_high: 62.71, day_low: 58.81, day_open_price: 59.35, previous_close_price: 59.99, isLive: false },
+    DIS: { name: 'Disney', symbol: 'DIS', current_price: 131.70, change: -0.71, percentage_change: -0.5362, day_high: 133.74, day_low: 131.55, day_open_price: 132.51, previous_close_price: 132.41, isLive: false },
+    UBER: { name: 'Uber', symbol: 'UBER', current_price: 60.37, change: -0.18, percentage_change: -0.2973, day_high: 61.21, day_low: 59.79, day_open_price: 59.92, previous_close_price: 60.55, isLive: false }
 };
 
 const SUMMARY_STATS_MAP = {
@@ -187,7 +187,7 @@ function computeStatsFromSeries(symbol, closes, dailyReturnsPct) {
     return { ticker: symbol, mean, std, min, max };
 }
 
-// Builds a clearly flagged placeholder series ONLY when real Twelve Data OHLCV hasn't been fetched yet
+// Placeholder series ONLY used before API keys are connected
 function buildPlaceholderSeriesForSymbol(symbol, endPriceOverride = null) {
     const knownQuote = DEMO_QUOTES_MAP[symbol];
     const endPrice = endPriceOverride || (knownQuote ? knownQuote.current_price : (45 + (hashSymbol(symbol) % 320)));

@@ -1,11 +1,11 @@
 # Market & Tech Stock Dashboard (GitHub Pages Ready)
 
-Static web application for **GitHub Pages** combining **Finnhub** (symbol search, real-time quotes, company news) with **Twelve Data** (real 1-year daily OHLCV candles) and unsmoothed **Chart.js** visualizations (`tension: 0`, `pointRadius: 1`).
+Static web application for **GitHub Pages** that syncs **all selected watchlist stocks** with live quotes, company news, and real 1-year daily OHLCV history (`tension: 0`, `pointRadius: 1`).
 
-## What's New in v4
-- **Real 1-Year Daily OHLCV Integration (`Twelve Data /time_series`)**: Enter a free Twelve Data API key (`interval=1day&outputsize=252`) to pull actual daily Open, High, Low, Close, and Volume history for your watchlist stocks—and real 30-day ETF index proxies (`DIA`, `QQQ`, `SPY`).
-- **Unsmoothed Chart Rendering (`tension: 0`, `pointRadius: 1`)**: Disabled cubic spline curve smoothing across all line charts so real daily price gaps, earnings jumps, and sharp market moves render accurately.
-- **Explicit Data Provenance Labels**: Clearly flags whether each ticker's historical series and return statistics are computed from **Real Twelve Data OHLCV** or **Simulated Placeholder** data when no key is entered.
+## What's New in v5
+- **Full-Watchlist Live Sync (`Sync All Watchlist Stocks`)**: Syncs **every single stock** in your active watchlist—not just the first 5—for both Finnhub live quotes/news and Twelve Data 1-year daily OHLCV candles (`interval=1day&outputsize=252`), automatically handling Twelve Data's free-tier rate limit with live progress updates.
+- **Persistent Watchlist & OHLCV Cache**: Saves your custom watchlist and real 1-year OHLCV series in `localStorage` (with a 6-hour freshness window) and automatically syncs missing stocks on page load when API keys are saved.
+- **Unsmoothed Chart Rendering (`tension: 0`, `pointRadius: 1`)**: Renders real daily closes point-to-point without artificial cubic spline smoothing.
 
 ## How to Deploy to GitHub Pages
 1. Extract this `.zip` archive.

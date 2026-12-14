@@ -12,17 +12,17 @@
         <div class="container header-content">
             <div>
                 <h1>Market & Tech Stock Dashboard</h1>
-                <p class="subtitle">Finnhub search/quotes/news + Twelve Data real 1-year daily OHLCV history (unsmoothed)</p>
+                <p class="subtitle">Full-watchlist live sync • Finnhub (Search, Quotes, News) + Twelve Data (Real 1-Year Daily OHLCV)</p>
             </div>
             <div class="api-controls">
-                <input type="password" id="finnhubKey" placeholder="Finnhub Key (Search, Quotes, News)" title="Finnhub API key for symbol search, quotes, and news">
+                <input type="password" id="finnhubKey" placeholder="Finnhub Key (Search, Quotes, News)" title="Finnhub API key for symbol search, live quotes, and company news">
                 <input type="password" id="twelveDataKey" placeholder="Twelve Data Key (Real 1-Yr OHLCV)" title="Twelve Data free API key for real 1-year daily OHLCV candles">
-                <button id="saveKeyBtn" class="btn primary">Connect & Sync</button>
+                <button id="saveKeyBtn" class="btn primary">Sync All Watchlist Stocks</button>
                 <button id="demoBtn" class="btn secondary">Reset Watchlist</button>
             </div>
         </div>
         <div id="statusBanner" class="status-banner">
-            Showing snapshot demo data. Enter a <strong>Finnhub</strong> key (quotes/news/search) and/or a free <strong>Twelve Data</strong> key (real 1-year daily OHLCV closes) above.
+            Enter your <strong>Finnhub</strong> and/or <strong>Twelve Data</strong> API key(s) above and click <strong>Sync All Watchlist Stocks</strong> to replace all placeholder data with live quotes, news, and real 1-year daily OHLCV closes across your entire watchlist.
         </div>
     </header>
 
@@ -33,7 +33,7 @@
                 <div class="search-header">
                     <div>
                         <h2>Search & Add Any Stock</h2>
-                        <p class="hint">Type a ticker or company name (e.g., <strong>AMD</strong>, <strong>COIN</strong>, <strong>SHOP</strong>, <strong>COST</strong>, <strong>ARM</strong>) to search or add directly to your watchlist.</p>
+                        <p class="hint">Search by ticker or company name (e.g., <strong>AMD</strong>, <strong>COIN</strong>, <strong>SHOP</strong>, <strong>COST</strong>, <strong>ARM</strong>). Adding a stock immediately syncs its live quote, news, and real 1-year OHLCV history.</p>
                     </div>
                     <div class="watchlist-count" id="watchlistCount">11 stocks in watchlist</div>
                 </div>
@@ -43,7 +43,7 @@
                         <input type="text" id="stockSearchInput" placeholder="Search ticker or company name (e.g. NVDA, Shopify, COIN)..." autocomplete="off">
                         <div id="searchDropdown" class="search-dropdown hidden"></div>
                     </div>
-                    <button id="addCustomTickerBtn" class="btn primary">+ Add / Select Ticker</button>
+                    <button id="addCustomTickerBtn" class="btn primary">+ Add & Sync Ticker</button>
                 </div>
 
                 <div class="active-watchlist-bar">
@@ -57,7 +57,7 @@
         <section class="dashboard-section">
             <div class="section-header">
                 <h2>1. Watchlist Quotes & Daily Changes</h2>
-                <span class="badge" id="lastUpdated">Snapshot Data</span>
+                <span class="badge" id="lastUpdated">Snapshot Demo Data</span>
             </div>
             <div class="quotes-grid" id="quotesGrid">
                 <!-- Quote cards injected via JS -->
@@ -68,7 +68,7 @@
         <section class="dashboard-section">
             <div class="section-header">
                 <h2>2. Major Market Indices (30-Day Trend)</h2>
-                <span class="badge" id="indicesDataBadge">Simulated Placeholder • Connect Twelve Data Key for Real ETF/Index History</span>
+                <span class="badge warning" id="indicesDataBadge">Simulated Placeholder • Connect Twelve Data Key for Real DIA/QQQ/SPY History</span>
             </div>
             <div class="card chart-card compact-chart">
                 <div class="chart-wrapper">
@@ -82,7 +82,7 @@
             <div class="section-header">
                 <div class="title-with-badge">
                     <h2>3. Past 1-Year Stock Prices & Daily Returns</h2>
-                    <span class="badge warning" id="historySourceBadge">Simulated Placeholder (Enter Twelve Data Key for Real OHLCV)</span>
+                    <span class="badge warning" id="historySourceBadge">Simulated Placeholder (Connect Twelve Data Key for Real OHLCV)</span>
                 </div>
                 <div class="controls">
                     <label for="tickerSelect">Inspect Ticker:</label>
@@ -152,7 +152,7 @@
 
     <footer>
         <div class="container">
-            <p>Static Web App for GitHub Pages • Finnhub REST API + Twelve Data OHLCV Time Series + Chart.js (tension: 0)</p>
+            <p>Static Web App for GitHub Pages • Full Watchlist Sync • Finnhub + Twelve Data OHLCV + Chart.js (tension: 0)</p>
         </div>
     </footer>
 
