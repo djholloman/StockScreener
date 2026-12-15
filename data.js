@@ -1,15 +1,9 @@
 const DEFAULT_COMPANIES = [
     { symbol: 'AAPL', name: 'Apple' },
-    { symbol: 'MSFT', name: 'Microsoft' },
     { symbol: 'NVDA', name: 'NVIDIA' },
     { symbol: 'GOOGL', name: 'Google' },
     { symbol: 'AMZN', name: 'Amazon' },
-    { symbol: 'META', name: 'Meta' },
-    { symbol: 'PLTR', name: 'Palantir' },
-    { symbol: 'TSLA', name: 'Tesla' },
-    { symbol: 'NFLX', name: 'Netflix' },
-    { symbol: 'DIS', name: 'Disney' },
-    { symbol: 'UBER', name: 'Uber' }
+    { symbol: 'META', name: 'Meta' }
 ];
 
 const TIMEFRAME_META = {
@@ -23,17 +17,17 @@ const TIMEFRAME_META = {
 };
 
 const DEMO_QUOTES_MAP = {
-    AAPL: { name: 'Apple', symbol: 'AAPL', current_price: 338.65, change: -2.78, percentage_change: -0.8142, day_high: 342.35, day_low: 338.15, day_open_price: 341.42, previous_close_price: 341.43, isLive: false },
-    NVDA: { name: 'NVIDIA', symbol: 'NVDA', current_price: 127.53, change: 1.96, percentage_change: 1.5609, day_high: 128.92, day_low: 123.88, day_open_price: 125.35, previous_close_price: 125.57, isLive: false },
-    MSFT: { name: 'Microsoft', symbol: 'MSFT', current_price: 439.91, change: -1.69, percentage_change: -0.3827, day_high: 443.25, day_low: 435.70, day_open_price: 436.99, previous_close_price: 441.60, isLive: false },
-    GOOGL: { name: 'Google', symbol: 'GOOGL', current_price: 268.85, change: -3.13, percentage_change: -1.1508, day_high: 269.72, day_low: 262.07, day_open_price: 266.22, previous_close_price: 271.98, isLive: false },
-    AMZN: { name: 'Amazon', symbol: 'AMZN', current_price: 252.39, change: 2.50, percentage_change: 1.0004, day_high: 255.90, day_low: 250.60, day_open_price: 251.09, previous_close_price: 249.89, isLive: false },
-    META: { name: 'Meta', symbol: 'META', current_price: 687.34, change: 38.00, percentage_change: 5.8521, day_high: 688.00, day_low: 660.53, day_open_price: 668.05, previous_close_price: 649.34, isLive: false },
-    PLTR: { name: 'Palantir', symbol: 'PLTR', current_price: 179.83, change: -1.04, percentage_change: -0.5750, day_high: 181.00, day_low: 173.11, day_open_price: 178.29, previous_close_price: 180.87, isLive: false },
-    TSLA: { name: 'Tesla', symbol: 'TSLA', current_price: 349.17, change: 1.30, percentage_change: 0.3737, day_high: 352.95, day_low: 343.60, day_open_price: 345.82, previous_close_price: 347.87, isLive: false },
-    NFLX: { name: 'Netflix', symbol: 'NFLX', current_price: 61.89, change: 1.90, percentage_change: 3.1672, day_high: 62.71, day_low: 58.81, day_open_price: 59.35, previous_close_price: 59.99, isLive: false },
-    DIS: { name: 'Disney', symbol: 'DIS', current_price: 131.70, change: -0.71, percentage_change: -0.5362, day_high: 133.74, day_low: 131.55, day_open_price: 132.51, previous_close_price: 132.41, isLive: false },
-    UBER: { name: 'Uber', symbol: 'UBER', current_price: 60.37, change: -0.18, percentage_change: -0.2973, day_high: 61.21, day_low: 59.79, day_open_price: 59.92, previous_close_price: 60.55, isLive: false }
+    AAPL:  { name: 'Apple',     symbol: 'AAPL',  current_price: 338.65, change: -2.78, percentage_change: -0.8142, day_high: 342.35, day_low: 338.15, day_open_price: 341.42, previous_close_price: 341.43, isLive: false },
+    NVDA:  { name: 'NVIDIA',    symbol: 'NVDA',  current_price: 127.53, change: 1.96,  percentage_change: 1.5609,  day_high: 128.92, day_low: 123.88, day_open_price: 125.35, previous_close_price: 125.57, isLive: false },
+    GOOGL: { name: 'Google',    symbol: 'GOOGL', current_price: 268.85, change: -3.13, percentage_change: -1.1508, day_high: 269.72, day_low: 262.07, day_open_price: 266.22, previous_close_price: 271.98, isLive: false },
+    AMZN:  { name: 'Amazon',    symbol: 'AMZN',  current_price: 252.39, change: 2.50,  percentage_change: 1.0004,  day_high: 255.90, day_low: 250.60, day_open_price: 251.09, previous_close_price: 249.89, isLive: false },
+    META:  { name: 'Meta',      symbol: 'META',  current_price: 687.34, change: 38.00, percentage_change: 5.8521,  day_high: 688.00, day_low: 660.53, day_open_price: 668.05, previous_close_price: 649.34, isLive: false },
+    MSFT:  { name: 'Microsoft', symbol: 'MSFT',  current_price: 439.91, change: -1.69, percentage_change: -0.3827, day_high: 443.25, day_low: 435.70, day_open_price: 436.99, previous_close_price: 441.60, isLive: false },
+    PLTR:  { name: 'Palantir',  symbol: 'PLTR',  current_price: 179.83, change: -1.04, percentage_change: -0.5750, day_high: 181.00, day_low: 173.11, day_open_price: 178.29, previous_close_price: 180.87, isLive: false },
+    TSLA:  { name: 'Tesla',     symbol: 'TSLA',  current_price: 349.17, change: 1.30,  percentage_change: 0.3737,  day_high: 352.95, day_low: 343.60, day_open_price: 345.82, previous_close_price: 347.87, isLive: false },
+    NFLX:  { name: 'Netflix',   symbol: 'NFLX',  current_price: 61.89,  change: 1.90,  percentage_change: 3.1672,  day_high: 62.71,  day_low: 58.81,  day_open_price: 59.35,  previous_close_price: 59.99,  isLive: false },
+    DIS:   { name: 'Disney',    symbol: 'DIS',   current_price: 131.70, change: -0.71, percentage_change: -0.5362, day_high: 133.74, day_low: 131.55, day_open_price: 132.51, previous_close_price: 132.41, isLive: false },
+    UBER:  { name: 'Uber',      symbol: 'UBER',  current_price: 60.37,  change: -0.18, percentage_change: -0.2973, day_high: 61.21,  day_low: 59.79,  day_open_price: 59.92,  previous_close_price: 60.55,  isLive: false }
 };
 
 const DEMO_DIVIDENDS_MAP = {
@@ -54,17 +48,17 @@ const DEMO_DIVIDENDS_MAP = {
 };
 
 const SUMMARY_STATS_MAP = {
-    AAPL: { ticker: 'AAPL', mean: 0.000997, std: 0.016085, min: -0.092456, max: 0.153289 },
-    AMZN: { ticker: 'AMZN', mean: 0.001242, std: 0.020105, min: -0.089791, max: 0.119770 },
-    DIS:  { ticker: 'DIS',  mean: 0.000226, std: 0.017342, min: -0.095132, max: 0.118943 },
-    GOOGL:{ ticker: 'GOOGL',mean: 0.001576, std: 0.018830, min: -0.095094, max: 0.102244 },
-    META: { ticker: 'META', mean: 0.002070, std: 0.024154, min: -0.113348, max: 0.232824 },
-    MSFT: { ticker: 'MSFT', mean: 0.000639, std: 0.015193, min: -0.099931, max: 0.101337 },
-    NFLX: { ticker: 'NFLX', mean: 0.001656, std: 0.021676, min: -0.100681, max: 0.160548 },
-    NVDA: { ticker: 'NVDA', mean: 0.003518, std: 0.031083, min: -0.169682, max: 0.243696 },
-    PLTR: { ticker: 'PLTR', mean: 0.004681, std: 0.041650, min: -0.151130, max: 0.308014 },
-    TSLA: { ticker: 'TSLA', mean: 0.002166, std: 0.036946, min: -0.154262, max: 0.226900 },
-    UBER: { ticker: 'UBER', mean: 0.001523, std: 0.023908, min: -0.096037, max: 0.147268 }
+    AAPL:  { ticker: 'AAPL',  mean: 0.000997, std: 0.016085, min: -0.092456, max: 0.153289 },
+    AMZN:  { ticker: 'AMZN',  mean: 0.001242, std: 0.020105, min: -0.089791, max: 0.119770 },
+    DIS:   { ticker: 'DIS',   mean: 0.000226, std: 0.017342, min: -0.095132, max: 0.118943 },
+    GOOGL: { ticker: 'GOOGL', mean: 0.001576, std: 0.018830, min: -0.095094, max: 0.102244 },
+    META:  { ticker: 'META',  mean: 0.002070, std: 0.024154, min: -0.113348, max: 0.232824 },
+    MSFT:  { ticker: 'MSFT',  mean: 0.000639, std: 0.015193, min: -0.099931, max: 0.101337 },
+    NFLX:  { ticker: 'NFLX',  mean: 0.001656, std: 0.021676, min: -0.100681, max: 0.160548 },
+    NVDA:  { ticker: 'NVDA',  mean: 0.003518, std: 0.031083, min: -0.169682, max: 0.243696 },
+    PLTR:  { ticker: 'PLTR',  mean: 0.004681, std: 0.041650, min: -0.151130, max: 0.308014 },
+    TSLA:  { ticker: 'TSLA',  mean: 0.002166, std: 0.036946, min: -0.154262, max: 0.226900 },
+    UBER:  { ticker: 'UBER',  mean: 0.001523, std: 0.023908, min: -0.096037, max: 0.147268 }
 };
 
 const DEMO_NEWS = [
@@ -131,14 +125,6 @@ const DEMO_NEWS = [
         summary: "The AI software company is piling up billions in cash, yet it ended its stock buyback program in January.",
         source: "fool.com",
         published_at_cdt: "2026-12-13 18:12:02 CDT"
-    },
-    {
-        company_ticker: "PLTR",
-        title: "‘Incredibly Strong Leader’: Palantir CEO Alex Karp Breaks Silence on Jensen Huang Scandal",
-        link: "https://finance.yahoo.com/technology/ai/articles/incredibly-strong-leader-palantir-ceo-190010046.html",
-        summary: "Palantir CEO Alex Karp defended Nvidia CEO Jensen Huang amid national security scrutiny, calling him an 'incredibly strong leader'.",
-        source: "finance.yahoo.com",
-        published_at_cdt: "2026-12-13 13:00:10 CDT"
     },
     {
         company_ticker: "TSLA",
@@ -332,22 +318,86 @@ function sliceSeriesByTimeframe(fullSeries, timeframe = '1Y', quoteObj = null) {
     };
 }
 
-function getFallbackIndices30Day() {
-    const indexDates = [];
-    const d30 = new Date('2026-11-13T12:00:00');
-    for (let i = 0; i < 30; i++) {
-        d30.setDate(d30.getDate() + 1);
-        if (d30.getDay() !== 0 && d30.getDay() !== 6) {
-            indexDates.push(d30.toISOString().split('T')[0]);
-        }
+// Multi-horizon 10Y placeholder dataset for DOW (DIA), Nasdaq (QQQ), and S&P 500 (SPY)
+function getFallbackIndices10Y() {
+    const dates = [...FALLBACK_DATES_10Y];
+    const n = dates.length;
+    const dowCloses = new Array(n);
+    const qqqCloses = new Array(n);
+    const spyCloses = new Array(n);
+
+    dowCloses[0] = 198.0;
+    qqqCloses[0] = 119.0;
+    spyCloses[0] = 225.0;
+
+    for (let i = 1; i < n; i++) {
+        const dowRet = 0.00033 + 0.0065 * Math.sin(i * 0.19) + 0.0045 * Math.cos(i * 0.047);
+        const qqqRet = 0.00062 + 0.0095 * Math.cos(i * 0.17) + 0.0062 * Math.sin(i * 0.041);
+        const spyRet = 0.00046 + 0.0075 * Math.sin(i * 0.18 + 0.5) + 0.0050 * Math.cos(i * 0.043);
+
+        dowCloses[i] = Number((dowCloses[i - 1] * (1 + dowRet)).toFixed(2));
+        qqqCloses[i] = Number((qqqCloses[i - 1] * (1 + qqqRet)).toFixed(2));
+        spyCloses[i] = Number((spyCloses[i - 1] * (1 + spyRet)).toFixed(2));
     }
+
     return {
-        dates: indexDates,
-        DOW: indexDates.map((_, i) => Number((0.25 * Math.sin(i / 2) + (i * 0.08)).toFixed(2))),
-        Nasdaq: indexDates.map((_, i) => Number((0.45 * Math.cos(i / 2) + (i * 0.12) - 0.3).toFixed(2))),
-        SP500: indexDates.map((_, i) => Number((0.30 * Math.sin(i / 2.2) + (i * 0.10) - 0.1).toFixed(2))),
-        isReal: false
+        dates,
+        DOW: dowCloses,
+        Nasdaq: qqqCloses,
+        SP500: spyCloses,
+        isReal: false,
+        maxOutputsize: n
     };
 }
 
-const FALLBACK_INDICES_30D = getFallbackIndices30Day();
+const FALLBACK_INDICES_10Y = getFallbackIndices10Y();
+
+function sliceIndicesByTimeframe(fullIndices, timeframe = '1M') {
+    const dates = fullIndices.dates || [];
+    const dow = fullIndices.DOW || [];
+    const nasdaq = fullIndices.Nasdaq || [];
+    const sp500 = fullIndices.SP500 || [];
+
+    if (!dates.length) {
+        return { dates: [], DOW: [], Nasdaq: [], SP500: [], isReal: Boolean(fullIndices.isReal), timeframe };
+    }
+
+    let startIdx = 0;
+    if (timeframe === '1D') {
+        startIdx = Math.max(0, dates.length - 2);
+    } else if (timeframe === '5D') {
+        startIdx = Math.max(0, dates.length - 5);
+    } else if (timeframe === '1M') {
+        startIdx = Math.max(0, dates.length - 22);
+    } else if (timeframe === 'YTD') {
+        const lastDate = dates[dates.length - 1] || '';
+        const currentYear = lastDate.slice(0, 4) || String(new Date().getFullYear());
+        const ytdIdx = dates.findIndex(d => d.startsWith(`${currentYear}-`));
+        startIdx = ytdIdx >= 0 ? ytdIdx : Math.max(0, dates.length - 250);
+    } else if (timeframe === '1Y') {
+        startIdx = Math.max(0, dates.length - 252);
+    } else if (timeframe === '5Y') {
+        startIdx = Math.max(0, dates.length - 1260);
+    } else if (timeframe === '10Y') {
+        startIdx = 0;
+    }
+
+    const sDates = dates.slice(startIdx);
+    const sDow = dow.slice(startIdx);
+    const sNasdaq = nasdaq.slice(startIdx);
+    const sSp500 = sp500.slice(startIdx);
+
+    const normalize = arr => {
+        const base = arr[0] || 1;
+        return arr.map(v => Number((((v - base) / base) * 100).toFixed(2)));
+    };
+
+    return {
+        dates: sDates,
+        DOW: normalize(sDow),
+        Nasdaq: normalize(sNasdaq),
+        SP500: normalize(sSp500),
+        isReal: Boolean(fullIndices.isReal),
+        timeframe
+    };
+}

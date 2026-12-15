@@ -33,14 +33,14 @@
                 <div class="search-header">
                     <div>
                         <h2>Search & Add Any Stock</h2>
-                        <p class="hint">Search by ticker or company name (e.g., <strong>AMD</strong>, <strong>COIN</strong>, <strong>JNJ</strong>, <strong>KO</strong>, <strong>SCHD</strong>). Adding a stock immediately syncs its quote, news, OHLCV history, and dividend profile.</p>
+                        <p class="hint">Search by ticker or company name (e.g., <strong>MSFT</strong>, <strong>TSLA</strong>, <strong>AMD</strong>, <strong>JNJ</strong>, <strong>KO</strong>). Adding a stock immediately syncs its quote, news, OHLCV history, and dividend profile.</p>
                     </div>
-                    <div class="watchlist-count" id="watchlistCount">11 stocks in watchlist</div>
+                    <div class="watchlist-count" id="watchlistCount">5 stocks in watchlist</div>
                 </div>
 
                 <div class="search-bar-row">
                     <div class="search-input-wrap">
-                        <input type="text" id="stockSearchInput" placeholder="Search ticker or company name (e.g. NVDA, Coca-Cola, JNJ)..." autocomplete="off">
+                        <input type="text" id="stockSearchInput" placeholder="Search ticker or company name (e.g. MSFT, Tesla, JNJ)..." autocomplete="off">
                         <div id="searchDropdown" class="search-dropdown hidden"></div>
                     </div>
                     <button id="addCustomTickerBtn" class="btn primary">+ Add & Sync Ticker</button>
@@ -64,11 +64,25 @@
             </div>
         </section>
 
-        <!-- Section 2: Major Market Indices (30-Day Performance) -->
+        <!-- Section 2: Major Market Indices -->
         <section class="dashboard-section">
             <div class="section-header">
-                <h2>2. Major Market Indices (30-Day Trend)</h2>
-                <span class="badge warning" id="indicesDataBadge">Simulated Placeholder • Connect Twelve Data Key for Real DIA/QQQ/SPY History</span>
+                <div class="title-with-badge">
+                    <h2 id="indicesSectionTitle">2. Major Market Indices (1 Month Trend)</h2>
+                    <span class="badge warning" id="indicesDataBadge">Simulated Placeholder • Connect Twelve Data Key for Real DIA/QQQ/SPY History</span>
+                </div>
+                <div class="timeframe-control">
+                    <label for="indicesRangeSelect">Timeframe:</label>
+                    <select id="indicesRangeSelect" class="range-select" aria-label="Timeframe for Major Market Indices">
+                        <option value="1D">1 Day</option>
+                        <option value="5D">5 Days</option>
+                        <option value="1M" selected>1 Month</option>
+                        <option value="YTD">Year to Date (YTD)</option>
+                        <option value="1Y">1 Year</option>
+                        <option value="5Y">5 Years</option>
+                        <option value="10Y">10 Years</option>
+                    </select>
+                </div>
             </div>
             <div class="card chart-card compact-chart">
                 <div class="chart-wrapper">
@@ -265,7 +279,7 @@
 
     <footer>
         <div class="container">
-            <p>Static Web App for GitHub Pages • Multi-Timeframe Daily OHLCV (1D, 5D, 1M, YTD, 1Y, 5Y, 10Y) • Dividends & Yield Analytics • Chart.js (tension: 0)</p>
+            <p>Static Web App for GitHub Pages • Multi-Timeframe Indices & Daily OHLCV (1D, 5D, 1M, YTD, 1Y, 5Y, 10Y) • Dividends & Yield Analytics • Chart.js (tension: 0)</p>
         </div>
     </footer>
 
