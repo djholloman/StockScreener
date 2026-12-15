@@ -1,344 +1,256 @@
-const DEFAULT_COMPANIES = [
-    { symbol: 'AAPL', name: 'Apple' },
-    { symbol: 'MSFT', name: 'Microsoft' },
-    { symbol: 'NVDA', name: 'NVIDIA' },
-    { symbol: 'GOOGL', name: 'Google' },
-    { symbol: 'AMZN', name: 'Amazon' },
-    { symbol: 'META', name: 'Meta' },
-    { symbol: 'PLTR', name: 'Palantir' },
-    { symbol: 'TSLA', name: 'Tesla' },
-    { symbol: 'NFLX', name: 'Netflix' },
-    { symbol: 'DIS', name: 'Disney' },
-    { symbol: 'UBER', name: 'Uber' }
+const DEFAULT_WATCHLIST = ["AAPL", "NVDA", "GOOGL", "AMZN", "META"];
+const SUPPORTED_RANGES = ["1D", "5D", "1M", "YTD", "1Y", "5Y", "10Y"];
+
+const RANGE_CONFIG = {
+    "1D":  { label: "1 Day",          shortLabel: "1D",  points: 24,  interval: "1h",  outputsize: 30,   lookbackDays: 2,    annualizationFactor: 252 },
+    "5D":  { label: "5 Days",         shortLabel: "5D",  points: 40,  interval: "1h",  outputsize: 120,  lookbackDays: 8,    annualizationFactor: 252 },
+    "1M":  { label: "1 Month",        shortLabel: "1M",  points: 22,  interval: "1day", outputsize: 35,  lookbackDays: 38,   annualizationFactor: 252 },
+    "YTD": { label: "Year to Date",   shortLabel: "YTD", points: 45,  interval: "1day", outputsize: 270, lookbackDays: 280,  annualizationFactor: 252 },
+    "1Y":  { label: "1 Year",         shortLabel: "1Y",  points: 52,  interval: "1day", outputsize: 270, lookbackDays: 380,  annualizationFactor: 252 },
+    "5Y":  { label: "5 Years",        shortLabel: "5Y",  points: 60,  interval: "1week", outputsize: 280, lookbackDays: 1900, annualizationFactor: 52 },
+    "10Y": { label: "10 Years",       shortLabel: "10Y", points: 60,  interval: "1week", outputsize: 550, lookbackDays: 3750, annualizationFactor: 52 }
+};
+
+const SYMBOL_CATALOG = [
+    { symbol: "AAPL", name: "Apple Inc.", exchange: "NASDAQ", sector: "Technology" },
+    { symbol: "NVDA", name: "NVIDIA Corp.", exchange: "NASDAQ", sector: "Semiconductors" },
+    { symbol: "GOOGL", name: "Alphabet Inc.", exchange: "NASDAQ", sector: "Internet & Media" },
+    { symbol: "AMZN", name: "Amazon.com Inc.", exchange: "NASDAQ", sector: "E-Commerce & Cloud" },
+    { symbol: "META", name: "Meta Platforms Inc.", exchange: "NASDAQ", sector: "Social & AI" },
+    { symbol: "MSFT", name: "Microsoft Corp.", exchange: "NASDAQ", sector: "Enterprise Software & Cloud" },
+    { symbol: "TSLA", name: "Tesla Inc.", exchange: "NASDAQ", sector: "EV & Clean Energy" },
+    { symbol: "AMD", name: "Advanced Micro Devices", exchange: "NASDAQ", sector: "Semiconductors" },
+    { symbol: "AVGO", name: "Broadcom Inc.", exchange: "NASDAQ", sector: "Semiconductors & Software" },
+    { symbol: "NFLX", name: "Netflix Inc.", exchange: "NASDAQ", sector: "Streaming Media" },
+    { symbol: "CRM", name: "Salesforce Inc.", exchange: "NYSE", sector: "Cloud CRM" },
+    { symbol: "ORCL", name: "Oracle Corp.", exchange: "NYSE", sector: "Enterprise Cloud" },
+    { symbol: "PLTR", name: "Palantir Technologies", exchange: "NASDAQ", sector: "Data & AI Software" },
+    { symbol: "COIN", name: "Coinbase Global Inc.", exchange: "NASDAQ", sector: "Crypto Exchange" },
+    { symbol: "JPM", name: "JPMorgan Chase & Co.", exchange: "NYSE", sector: "Banking" },
+    { symbol: "BAC", name: "Bank of America Corp.", exchange: "NYSE", sector: "Banking" },
+    { symbol: "V", name: "Visa Inc.", exchange: "NYSE", sector: "Payments" },
+    { symbol: "MA", name: "Mastercard Inc.", exchange: "NYSE", sector: "Payments" },
+    { symbol: "JNJ", name: "Johnson & Johnson", exchange: "NYSE", sector: "Healthcare" },
+    { symbol: "UNH", name: "UnitedHealth Group", exchange: "NYSE", sector: "Healthcare" },
+    { symbol: "LLY", name: "Eli Lilly and Co.", exchange: "NYSE", sector: "Pharmaceuticals" },
+    { symbol: "XOM", name: "Exxon Mobil Corp.", exchange: "NYSE", sector: "Energy" },
+    { symbol: "COST", name: "Costco Wholesale Corp.", exchange: "NASDAQ", sector: "Retail" },
+    { symbol: "WMT", name: "Walmart Inc.", exchange: "NYSE", sector: "Retail" },
+    { symbol: "DIS", name: "The Walt Disney Co.", exchange: "NYSE", sector: "Entertainment" },
+    { symbol: "KO", name: "The Coca-Cola Co.", exchange: "NYSE", sector: "Beverages" },
+    { symbol: "PG", name: "Procter & Gamble Co.", exchange: "NYSE", sector: "Consumer Staples" },
+    { symbol: "HD", name: "The Home Depot Inc.", exchange: "NYSE", sector: "Home Improvement" }
 ];
 
-const TIMEFRAME_META = {
-    '1D':  { label: '1 Day',          shortLabel: '1D',  outputsize: 5 },
-    '5D':  { label: '5 Days',         shortLabel: '5D',  outputsize: 10 },
-    '1M':  { label: '1 Month',        shortLabel: '1M',  outputsize: 25 },
-    'YTD': { label: 'Year to Date',   shortLabel: 'YTD', outputsize: 260 },
-    '1Y':  { label: '1 Year',         shortLabel: '1Y',  outputsize: 252 },
-    '5Y':  { label: '5 Years',        shortLabel: '5Y',  outputsize: 1260 },
-    '10Y': { label: '10 Years',       shortLabel: '10Y', outputsize: 2520 }
+const DEMO_QUOTES = {
+    AAPL:  { name: "Apple Inc.", price: 228.45, change: 2.84, changePercent: 1.26, high: 229.90, low: 225.80, prevClose: 225.61 },
+    NVDA:  { name: "NVIDIA Corp.", price: 138.20, change: 4.15, changePercent: 3.10, high: 139.50, low: 134.10, prevClose: 134.05 },
+    GOOGL: { name: "Alphabet Inc.", price: 174.60, change: -0.92, changePercent: -0.52, high: 176.30, low: 173.85, prevClose: 175.52 },
+    AMZN:  { name: "Amazon.com Inc.", price: 189.35, change: 1.78, changePercent: 0.95, high: 190.40, low: 187.20, prevClose: 187.57 },
+    META:  { name: "Meta Platforms Inc.", price: 584.10, change: 6.45, changePercent: 1.12, high: 587.00, low: 577.90, prevClose: 577.65 }
 };
 
-const DEMO_QUOTES_MAP = {
-    AAPL: { name: 'Apple', symbol: 'AAPL', current_price: 338.65, change: -2.78, percentage_change: -0.8142, day_high: 342.35, day_low: 338.15, day_open_price: 341.42, previous_close_price: 341.43, isLive: false },
-    NVDA: { name: 'NVIDIA', symbol: 'NVDA', current_price: 127.53, change: 1.96, percentage_change: 1.5609, day_high: 128.92, day_low: 123.88, day_open_price: 125.35, previous_close_price: 125.57, isLive: false },
-    MSFT: { name: 'Microsoft', symbol: 'MSFT', current_price: 439.91, change: -1.69, percentage_change: -0.3827, day_high: 443.25, day_low: 435.70, day_open_price: 436.99, previous_close_price: 441.60, isLive: false },
-    GOOGL: { name: 'Google', symbol: 'GOOGL', current_price: 268.85, change: -3.13, percentage_change: -1.1508, day_high: 269.72, day_low: 262.07, day_open_price: 266.22, previous_close_price: 271.98, isLive: false },
-    AMZN: { name: 'Amazon', symbol: 'AMZN', current_price: 252.39, change: 2.50, percentage_change: 1.0004, day_high: 255.90, day_low: 250.60, day_open_price: 251.09, previous_close_price: 249.89, isLive: false },
-    META: { name: 'Meta', symbol: 'META', current_price: 687.34, change: 38.00, percentage_change: 5.8521, day_high: 688.00, day_low: 660.53, day_open_price: 668.05, previous_close_price: 649.34, isLive: false },
-    PLTR: { name: 'Palantir', symbol: 'PLTR', current_price: 179.83, change: -1.04, percentage_change: -0.5750, day_high: 181.00, day_low: 173.11, day_open_price: 178.29, previous_close_price: 180.87, isLive: false },
-    TSLA: { name: 'Tesla', symbol: 'TSLA', current_price: 349.17, change: 1.30, percentage_change: 0.3737, day_high: 352.95, day_low: 343.60, day_open_price: 345.82, previous_close_price: 347.87, isLive: false },
-    NFLX: { name: 'Netflix', symbol: 'NFLX', current_price: 61.89, change: 1.90, percentage_change: 3.1672, day_high: 62.71, day_low: 58.81, day_open_price: 59.35, previous_close_price: 59.99, isLive: false },
-    DIS: { name: 'Disney', symbol: 'DIS', current_price: 131.70, change: -0.71, percentage_change: -0.5362, day_high: 133.74, day_low: 131.55, day_open_price: 132.51, previous_close_price: 132.41, isLive: false },
-    UBER: { name: 'Uber', symbol: 'UBER', current_price: 60.37, change: -0.18, percentage_change: -0.2973, day_high: 61.21, day_low: 59.79, day_open_price: 59.92, previous_close_price: 60.55, isLive: false }
+// Reference metadata for Major Market Indices (populated from live API when key is provided)
+const DEMO_INDICES = {
+    DIA: { label: "Dow 30 (DIA)", proxySymbol: "DIA", color: "#2563eb", base: 428.50, drift: 0.0004, vol: 0.0065 },
+    QQQ: { label: "Nasdaq 100 (QQQ)", proxySymbol: "QQQ", color: "#16a34a", base: 496.20, drift: 0.0008, vol: 0.0105 },
+    SPY: { label: "S&P 500 (SPY)", proxySymbol: "SPY", color: "#9333ea", base: 582.40, drift: 0.0006, vol: 0.0078 }
 };
 
-const SUMMARY_STATS_MAP = {
-    AAPL: { ticker: 'AAPL', mean: 0.000997, std: 0.016085, min: -0.092456, max: 0.153289 },
-    AMZN: { ticker: 'AMZN', mean: 0.001242, std: 0.020105, min: -0.089791, max: 0.119770 },
-    DIS:  { ticker: 'DIS',  mean: 0.000226, std: 0.017342, min: -0.095132, max: 0.118943 },
-    GOOGL:{ ticker: 'GOOGL',mean: 0.001576, std: 0.018830, min: -0.095094, max: 0.102244 },
-    META: { ticker: 'META', mean: 0.002070, std: 0.024154, min: -0.113348, max: 0.232824 },
-    MSFT: { ticker: 'MSFT', mean: 0.000639, std: 0.015193, min: -0.099931, max: 0.101337 },
-    NFLX: { ticker: 'NFLX', mean: 0.001656, std: 0.021676, min: -0.100681, max: 0.160548 },
-    NVDA: { ticker: 'NVDA', mean: 0.003518, std: 0.031083, min: -0.169682, max: 0.243696 },
-    PLTR: { ticker: 'PLTR', mean: 0.004681, std: 0.041650, min: -0.151130, max: 0.308014 },
-    TSLA: { ticker: 'TSLA', mean: 0.002166, std: 0.036946, min: -0.154262, max: 0.226900 },
-    UBER: { ticker: 'UBER', mean: 0.001523, std: 0.023908, min: -0.096037, max: 0.147268 }
+const DEMO_DIVIDENDS = {
+    AAPL:  { annualDividend: 1.00, frequency: "Quarterly", exDividendDate: "2025-02-10", payDate: "2025-02-13", payoutRatio: 14.8, fiveYearCagr: 5.4, source: "Snapshot" },
+    NVDA:  { annualDividend: 0.04, frequency: "Quarterly", exDividendDate: "2024-12-06", payDate: "2024-12-27", payoutRatio: 1.4, fiveYearCagr: 4.1, source: "Snapshot" },
+    GOOGL: { annualDividend: 0.80, frequency: "Quarterly", exDividendDate: "2025-03-10", payDate: "2025-03-17", payoutRatio: 9.6, fiveYearCagr: 0.0, source: "Snapshot" },
+    AMZN:  { annualDividend: 0.00, frequency: "None", exDividendDate: "—", payDate: "—", payoutRatio: 0.0, fiveYearCagr: 0.0, source: "Snapshot" },
+    META:  { annualDividend: 2.10, frequency: "Quarterly", exDividendDate: "2025-03-24", payDate: "2025-03-26", payoutRatio: 8.9, fiveYearCagr: 0.0, source: "Snapshot" },
+    MSFT:  { annualDividend: 3.32, frequency: "Quarterly", exDividendDate: "2025-02-20", payDate: "2025-03-13", payoutRatio: 25.1, fiveYearCagr: 10.2, source: "Snapshot" },
+    JNJ:   { annualDividend: 4.96, frequency: "Quarterly", exDividendDate: "2025-02-18", payDate: "2025-03-04", payoutRatio: 46.5, fiveYearCagr: 5.7, source: "Snapshot" },
+    KO:    { annualDividend: 1.94, frequency: "Quarterly", exDividendDate: "2024-12-16", payDate: "2025-04-01", payoutRatio: 67.8, fiveYearCagr: 4.3, source: "Snapshot" },
+    PG:    { annualDividend: 4.02, frequency: "Quarterly", exDividendDate: "2025-01-24", payDate: "2025-02-18", payoutRatio: 59.4, fiveYearCagr: 6.1, source: "Snapshot" },
+    JPM:   { annualDividend: 5.00, frequency: "Quarterly", exDividendDate: "2025-04-04", payDate: "2025-04-25", payoutRatio: 26.4, fiveYearCagr: 6.8, source: "Snapshot" },
+    V:     { annualDividend: 2.36, frequency: "Quarterly", exDividendDate: "2025-02-11", payDate: "2025-03-03", payoutRatio: 22.8, fiveYearCagr: 14.6, source: "Snapshot" },
+    HD:    { annualDividend: 9.00, frequency: "Quarterly", exDividendDate: "2025-03-06", payDate: "2025-03-20", payoutRatio: 58.2, fiveYearCagr: 10.5, source: "Snapshot" },
+    XOM:   { annualDividend: 3.96, frequency: "Quarterly", exDividendDate: "2025-02-12", payDate: "2025-03-10", payoutRatio: 44.1, fiveYearCagr: 2.6, source: "Snapshot" }
 };
+
+function getDividendProfile(symbol, currentPrice) {
+    const upper = symbol.toUpperCase();
+    const base = DEMO_DIVIDENDS[upper] || {
+        annualDividend: 0.00,
+        frequency: "None",
+        exDividendDate: "—",
+        payDate: "—",
+        payoutRatio: 0.0,
+        fiveYearCagr: 0.0,
+        source: "Snapshot"
+    };
+    const annualDividend = Number(base.annualDividend) || 0;
+    const price = Number(currentPrice) > 0 ? Number(currentPrice) : 100;
+    const dividendYield = annualDividend > 0 ? (annualDividend / price) * 100 : 0;
+    return {
+        ...base,
+        annualDividend,
+        dividendYield,
+        isPayer: annualDividend > 0
+    };
+}
+
+function seededRandom(seed) {
+    let x = Math.sin(seed * 9301 + 49297) * 233280;
+    return x - Math.floor(x);
+}
+
+function getStockSeed(symbol) {
+    let hash = 0;
+    for (let i = 0; i < symbol.length; i++) {
+        hash = ((hash << 5) - hash) + symbol.charCodeAt(i);
+        hash |= 0;
+    }
+    return Math.abs(hash) + 17;
+}
+
+function generatePlaceholderSeries(symbol, range = "1Y", anchorPrice = null) {
+    const cfg = RANGE_CONFIG[range] || RANGE_CONFIG["1Y"];
+    const count = cfg.points;
+    const seedBase = getStockSeed(symbol) + count * 13 + range.charCodeAt(0) * 7;
+
+    let basePrice = anchorPrice && anchorPrice > 0 ? anchorPrice : (DEMO_QUOTES[symbol]?.price || 150);
+    let drift = 0.0005;
+    let vol = 0.014;
+
+    if (symbol === "NVDA" || symbol === "TSLA" || symbol === "COIN" || symbol === "PLTR") {
+        vol = 0.024;
+        drift = 0.0010;
+    } else if (symbol === "KO" || symbol === "PG" || symbol === "JNJ" || symbol === "WMT") {
+        vol = 0.0085;
+        drift = 0.0003;
+    }
+
+    if (range === "1D" || range === "5D") {
+        vol *= 0.45;
+        drift *= 0.25;
+    } else if (range === "5Y" || range === "10Y") {
+        vol *= 1.85;
+        drift *= 1.35;
+    }
+
+    const rawReturns = [];
+    for (let i = 0; i < count; i++) {
+        const r = seededRandom(seedBase + i * 31);
+        const shock = (r - 0.485) * 2 * vol + drift;
+        rawReturns.push(shock);
+    }
+
+    const prices = new Array(count);
+    prices[count - 1] = Number(basePrice.toFixed(2));
+    for (let i = count - 2; i >= 0; i--) {
+        const prev = prices[i + 1] / (1 + rawReturns[i + 1]);
+        prices[i] = Number(Math.max(1, prev).toFixed(2));
+    }
+
+    const labels = [];
+    const dailyReturns = [null];
+    const now = new Date();
+
+    for (let i = 0; i < count; i++) {
+        const d = new Date(now);
+        if (range === "1D") {
+            const hoursBack = (count - 1 - i);
+            d.setHours(now.getHours() - hoursBack);
+            labels.push(d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+        } else if (range === "5D") {
+            const hoursBack = (count - 1 - i) * 3;
+            d.setHours(now.getHours() - hoursBack);
+            labels.push(`${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:00`);
+        } else if (range === "1M" || range === "YTD") {
+            const daysBack = Math.round(((count - 1 - i) / Math.max(1, count - 1)) * cfg.lookbackDays);
+            d.setDate(now.getDate() - daysBack);
+            labels.push(d.toISOString().slice(5, 10));
+        } else if (range === "1Y") {
+            const daysBack = Math.round(((count - 1 - i) / Math.max(1, count - 1)) * 365);
+            d.setDate(now.getDate() - daysBack);
+            labels.push(d.toISOString().slice(0, 10));
+        } else {
+            const totalDays = range === "5Y" ? 1825 : 3650;
+            const daysBack = Math.round(((count - 1 - i) / Math.max(1, count - 1)) * totalDays);
+            d.setDate(now.getDate() - daysBack);
+            labels.push(d.toISOString().slice(0, 7));
+        }
+
+        if (i > 0) {
+            const pct = ((prices[i] - prices[i - 1]) / prices[i - 1]) * 100;
+            dailyReturns.push(Number(pct.toFixed(2)));
+        }
+    }
+
+    return {
+        labels,
+        prices,
+        dailyReturns,
+        isReal: false,
+        sourceLabel: "Simulated Placeholder"
+    };
+}
+
+function generateAllDemoHistorical(watchlist, quotesMap = DEMO_QUOTES) {
+    const result = {};
+    watchlist.forEach(sym => {
+        result[sym] = {};
+        const anchor = quotesMap[sym]?.price || DEMO_QUOTES[sym]?.price || null;
+        SUPPORTED_RANGES.forEach(r => {
+            result[sym][r] = generatePlaceholderSeries(sym, r, anchor);
+        });
+    });
+    return result;
+}
 
 const DEMO_NEWS = [
     {
-        company_ticker: "AAPL",
-        title: "Apple vs. Intel: Here's What Revenue Trends Tell Investors About These Tech Giants",
-        link: "https://www.fool.com/coverage/charts/2026/12/13/apple-vs-intel-here-s-what-revenue-trends-tell-investors-about-these-tech-giants/",
-        summary: "Apple substantially out-earned Intel on total revenue over the last eight quarters, but Intel's own sales have been climbing.",
-        source: "fool.com",
-        published_at_cdt: "2026-12-13 20:06:30 CDT"
+        symbol: "NVDA",
+        source: "Reuters",
+        headline: "NVIDIA Expands Next-Gen Data Center Rack Architecture for Enterprise AI Clusters",
+        summary: "Cloud providers continue ramping deployments of liquid-cooled AI server racks as inference and training demand scale across hyperscalers.",
+        url: "https://www.reuters.com",
+        datetime: Math.floor(Date.now() / 1000) - 3600 * 2
     },
     {
-        company_ticker: "NVDA",
-        title: "Nvidia Is “More Important to the Market Now Than Apple.” That’s a Big Problem as Investigations Ramp Up",
-        link: "https://www.tikr.com/blog/nvidia-is-more-important-to-the-market-now-than-apple-thats-a-big-problem-as-investigations-ramp-up",
-        summary: "Nvidia earned $183.3 billion of GAAP net income in the first three quarters of its current fiscal year, more than Apple earned in all of fiscal 2026.",
-        source: "tikr.com",
-        published_at_cdt: "2026-12-13 19:50:54 CDT"
+        symbol: "AAPL",
+        source: "Bloomberg",
+        headline: "Apple Services Revenue Hits Fresh Record Alongside On-Device Intelligence Rollout",
+        summary: "Recurring subscriptions, App Store billing, and device ecosystem upgrades anchored quarterly performance across major regions.",
+        url: "https://www.bloomberg.com",
+        datetime: Math.floor(Date.now() / 1000) - 3600 * 5
     },
     {
-        company_ticker: "MSFT",
-        title: "Dow, S&P 500, Nasdaq Futures Climb Overnight After Weekly Loss, Markets Await Key Inflation Data",
-        link: "https://stocktwits.com/news-articles/markets/equity/dow-s-and-p-500-nasdaq-futures-climb-overnight-after-weekly-loss-markets-await-key-inflation-data-vktx-pfg-ccmp-arm-flut-stocks-in-focus/cN5v0SAR9C4",
-        summary: "U.S. benchmark indexes ended last week lower amid market pressures including a tech selloff and a hike in benchmark interest rates.",
-        source: "stocktwits.com",
-        published_at_cdt: "2026-12-13 21:24:56 CDT"
+        symbol: "MSFT",
+        source: "CNBC",
+        headline: "Microsoft Azure Commercial Bookings Grow on Enterprise Cloud Migrations",
+        summary: "Organizations are consolidating infrastructure and productivity suites while piloting AI copilots across core workflows.",
+        url: "https://www.cnbc.com",
+        datetime: Math.floor(Date.now() / 1000) - 3600 * 8
     },
     {
-        company_ticker: "NVDA",
-        title: "Nvidia Stock Watchlist for AI Infrastructure Beyond the Sell Off",
-        link: "https://finance.yahoo.com/markets/stocks/articles/nvidia-stock-watchlist-ai-infrastructure-031032592.html",
-        summary: "AI heavyweights have been on a rollercoaster lately, with Asian markets echoing Wall Street’s sharp swings and Nvidia under intense scrutiny after its steep drop since October.",
-        source: "finance.yahoo.com",
-        published_at_cdt: "2026-12-13 21:10:32 CDT"
+        symbol: "GOOGL",
+        source: "Yahoo Finance",
+        headline: "Alphabet Highlights Cloud Operating Margin Gains and Search AI Overviews",
+        summary: "Search monetization and Google Cloud enterprise adoption remain central pillars as capital expenditures target data centers.",
+        url: "https://finance.yahoo.com",
+        datetime: Math.floor(Date.now() / 1000) - 3600 * 11
     },
     {
-        company_ticker: "GOOGL",
-        title: "Oracle, Micron earnings put AI spending and memory chip demand in focus",
-        link: "https://finance.yahoo.com/markets/article/oracle-micron-earnings-put-ai-spending-and-chip-demand-in-focus-025739272.html",
-        summary: "Investors are looking to Oracle and Micron earnings this week for another litmus test of the AI trade.",
-        source: "finance.yahoo.com",
-        published_at_cdt: "2026-12-13 20:57:39 CDT"
+        symbol: "AMZN",
+        source: "MarketWatch",
+        headline: "Amazon AWS and Regional Fulfillment Speed Drive Margin Expansion",
+        summary: "Automation inside fulfillment centers and rising AWS AI workload demand continue to support operating profitability.",
+        url: "https://www.marketwatch.com",
+        datetime: Math.floor(Date.now() / 1000) - 3600 * 14
     },
     {
-        company_ticker: "AMZN",
-        title: "Shopify (SHOP) Gets Investors Excited For 2 Reasons",
-        link: "https://finance.yahoo.com/markets/stocks/articles/shopify-shop-gets-investors-excited-030221191.html",
-        summary: "Shopify climbed by 13.8 percent week-on-week after it was named one of JPMorgan’s top picks for 2027, supported by Meta’s ongoing global rollout of its AI agent Muse.",
-        source: "finance.yahoo.com",
-        published_at_cdt: "2026-12-13 21:02:21 CDT"
-    },
-    {
-        company_ticker: "META",
-        title: "An Open-Model Ban Would “Crater the Stock Market,” Says Chamath Palihapitiya. Nvidia and Meta Have the Most to Lose",
-        link: "https://www.tikr.com/blog/an-open-model-ban-would-crater-the-stock-market-says-chamath-palihapitiya-nvidia-and-meta-have-the-most-to-lose",
-        summary: "A House bill introduced on Dec. 9, the TRACE Act, would make platforms like Hugging Face register anyone who downloads powerful AI models built by foreign adversaries.",
-        source: "tikr.com",
-        published_at_cdt: "2026-12-13 18:21:19 CDT"
-    },
-    {
-        company_ticker: "PLTR",
-        title: "Will Palantir Be Paying a Dividend in 5 Years?",
-        link: "https://www.fool.com/investing/2026/12/13/will-palantir-be-paying-a-dividend-in-5-years/",
-        summary: "The AI software company is piling up billions in cash, yet it ended its stock buyback program in January.",
-        source: "fool.com",
-        published_at_cdt: "2026-12-13 18:12:02 CDT"
-    },
-    {
-        company_ticker: "PLTR",
-        title: "‘Incredibly Strong Leader’: Palantir CEO Alex Karp Breaks Silence on Jensen Huang Scandal",
-        link: "https://finance.yahoo.com/technology/ai/articles/incredibly-strong-leader-palantir-ceo-190010046.html",
-        summary: "Palantir CEO Alex Karp defended Nvidia CEO Jensen Huang amid national security scrutiny, calling him an 'incredibly strong leader'.",
-        source: "finance.yahoo.com",
-        published_at_cdt: "2026-12-13 13:00:10 CDT"
-    },
-    {
-        company_ticker: "TSLA",
-        title: "Did Jensen Huang's Bombshell Testimony in Front of Congress Lead SpaceX and Tesla to Call Off Their Merger?",
-        link: "https://www.fool.com/investing/2026/12/13/did-jensen-huang-s-bombshell-testimony-in-front-of-congress-lead-spacex-and-tesla-to-call-off-their-merger/",
-        summary: "SpaceX and Tesla's decision to abandon merger talks caught investors off guard.",
-        source: "fool.com",
-        published_at_cdt: "2026-12-13 20:20:02 CDT"
-    },
-    {
-        company_ticker: "NFLX",
-        title: "Netflix subscribers are getting a huge sports surprise",
-        link: "https://www.thestreet.com/investing/stocks/netflix-streaming-2030-2034-mens-world-cup-subscribers-surprise",
-        summary: "Netflix is set to stream key matches in the U.S. in 2030 and 2034, and Fox isn’t happy.",
-        source: "thestreet.com",
-        published_at_cdt: "2026-12-13 16:47:00 CDT"
-    },
-    {
-        company_ticker: "DIS",
-        title: "Disney Is Up 21% in a Year. Morgan Stanley Sees More Upside",
-        link: "https://www.tikr.com/blog/disney-is-up-18-in-a-year-morgan-stanley-sees-more-upside",
-        summary: "Morgan Stanley raised its Disney price target to $153 from $138 on Dec. 11, about 16% above that day’s close.",
-        source: "tikr.com",
-        published_at_cdt: "2026-12-12 11:36:29 CDT"
-    },
-    {
-        company_ticker: "UBER",
-        title: "Is Wells Fargo Wrong to Give Up on Uber? Wall Street Still Sees $97",
-        link: "https://www.tikr.com/blog/is-wells-fargo-wrong-to-give-up-on-uber-wall-street-still-sees-97",
-        summary: "Wells Fargo downgraded Uber to Equal Weight and cut its price target to $64 from $87. That makes four downgrades of the stock in four days.",
-        source: "tikr.com",
-        published_at_cdt: "2026-12-13 16:51:44 CDT"
+        symbol: "META",
+        source: "The Verge",
+        headline: "Meta Reports Higher Ad Impressions and AI Ranking Efficiency Across Reels and Feed",
+        summary: "Advertiser return on ad spend improved through automated campaign tools while Reality Labs and AI infrastructure investments continue.",
+        url: "https://www.theverge.com",
+        datetime: Math.floor(Date.now() / 1000) - 3600 * 18
     }
 ];
-
-function hashSymbol(str) {
-    let h = 2166136261;
-    for (let i = 0; i < str.length; i++) {
-        h ^= str.charCodeAt(i);
-        h = Math.imul(h, 16777619);
-    }
-    return Math.abs(h) % 2147483646 + 1;
-}
-
-// Generate up to ~10 years of weekday trading dates ending Dec 14, 2026
-function getFallbackDates10Y() {
-    const dates = [];
-    const end = new Date('2026-12-14T12:00:00');
-    const start = new Date('2016-12-14T12:00:00');
-    let curr = new Date(start);
-    while (curr <= end) {
-        const day = curr.getDay();
-        if (day !== 0 && day !== 6) {
-            dates.push(curr.toISOString().split('T')[0]);
-        }
-        curr.setDate(curr.getDate() + 1);
-    }
-    return dates;
-}
-
-const FALLBACK_DATES_10Y = getFallbackDates10Y();
-
-function computeStatsFromReturns(symbol, dailyReturnsPct) {
-    const validRets = (dailyReturnsPct || []).slice(1).map(r => r / 100);
-    if (validRets.length === 0) {
-        return { ticker: symbol, mean: 0, std: 0, min: 0, max: 0 };
-    }
-    const mean = validRets.reduce((a, b) => a + b, 0) / validRets.length;
-    const variance = validRets.reduce((acc, r) => acc + Math.pow(r - mean, 2), 0) / validRets.length;
-    const std = Math.sqrt(variance);
-    const min = Math.min(...validRets);
-    const max = Math.max(...validRets);
-    return { ticker: symbol, mean, std, min, max };
-}
-
-function buildPlaceholderSeriesForSymbol(symbol, endPriceOverride = null) {
-    const knownQuote = DEMO_QUOTES_MAP[symbol];
-    const endPrice = endPriceOverride || (knownQuote ? knownQuote.current_price : (45 + (hashSymbol(symbol) % 320)));
-    const knownStat = SUMMARY_STATS_MAP[symbol];
-    const mean = knownStat ? knownStat.mean : (0.0004 + ((hashSymbol(symbol + 'm') % 30) / 10000));
-    const std = knownStat ? knownStat.std : (0.015 + ((hashSymbol(symbol + 's') % 25) / 1000));
-
-    let seed = hashSymbol(symbol);
-    function rand() {
-        seed = (seed * 16807) % 2147483647;
-        return (seed - 1) / 2147483646;
-    }
-    function randNormal() {
-        let u = 0, v = 0;
-        while (u === 0) u = rand();
-        while (v === 0) v = rand();
-        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
-    }
-
-    const n = FALLBACK_DATES_10Y.length;
-    const series = new Array(n);
-    const rets = new Array(n);
-    series[n - 1] = Number(endPrice);
-    rets[0] = 0;
-
-    for (let i = n - 2; i >= 0; i--) {
-        const r = mean + randNormal() * std;
-        series[i] = Math.max(2, series[i + 1] / (1 + r));
-    }
-    for (let i = 1; i < n; i++) {
-        rets[i] = ((series[i] - series[i - 1]) / series[i - 1]) * 100;
-    }
-
-    const cleanPrices = series.map(p => Number(p.toFixed(2)));
-    const cleanRets = rets.map(r => Number(r.toFixed(2)));
-    const ohlcv = FALLBACK_DATES_10Y.map((date, idx) => {
-        const c = cleanPrices[idx];
-        const o = idx > 0 ? cleanPrices[idx - 1] : c;
-        const h = Number((Math.max(o, c) * 1.008).toFixed(2));
-        const l = Number((Math.min(o, c) * 0.992).toFixed(2));
-        return { date, open: o, high: h, low: l, close: c, volume: 0 };
-    });
-
-    return {
-        dates: [...FALLBACK_DATES_10Y],
-        prices: cleanPrices,
-        dailyReturns: cleanRets,
-        ohlcv,
-        stats: computeStatsFromReturns(symbol, cleanRets),
-        isReal: false,
-        sourceLabel: 'Simulated Placeholder'
-    };
-}
-
-// Slice a full daily series down to the requested timeframe (1D, 5D, 1M, YTD, 1Y, 5Y, 10Y)
-function sliceSeriesByTimeframe(fullSeries, timeframe = '1Y', quoteObj = null) {
-    const dates = fullSeries.dates || [];
-    const prices = fullSeries.prices || [];
-    const ohlcv = fullSeries.ohlcv || [];
-
-    if (!dates.length || !prices.length) {
-        return {
-            dates: [],
-            prices: [],
-            dailyReturns: [],
-            ohlcv: [],
-            stats: computeStatsFromReturns(fullSeries.stats?.ticker || '', []),
-            isReal: Boolean(fullSeries.isReal),
-            sourceLabel: fullSeries.sourceLabel || 'Simulated Placeholder',
-            timeframe
-        };
-    }
-
-    let startIdx = 0;
-    if (timeframe === '1D') {
-        startIdx = Math.max(0, dates.length - 2);
-    } else if (timeframe === '5D') {
-        startIdx = Math.max(0, dates.length - 5);
-    } else if (timeframe === '1M') {
-        startIdx = Math.max(0, dates.length - 22);
-    } else if (timeframe === 'YTD') {
-        const lastDate = dates[dates.length - 1] || '';
-        const currentYear = lastDate.slice(0, 4) || String(new Date().getFullYear());
-        const ytdIdx = dates.findIndex(d => d.startsWith(`${currentYear}-`));
-        startIdx = ytdIdx >= 0 ? ytdIdx : Math.max(0, dates.length - 250);
-    } else if (timeframe === '1Y') {
-        startIdx = Math.max(0, dates.length - 252);
-    } else if (timeframe === '5Y') {
-        startIdx = Math.max(0, dates.length - 1260);
-    } else if (timeframe === '10Y') {
-        startIdx = 0;
-    }
-
-    const slicedDates = dates.slice(startIdx);
-    const slicedPrices = prices.slice(startIdx);
-    const slicedOhlcv = ohlcv.slice(startIdx);
-
-    const slicedReturns = slicedPrices.map((close, idx) => {
-        if (idx === 0) {
-            // For 1D view (2 points: previous close -> latest), show the latest daily return on bar 2 or 0 on bar 1
-            if (timeframe === '1D' && quoteObj && typeof quoteObj.percentage_change === 'number') {
-                return 0;
-            }
-            return 0;
-        }
-        const prev = slicedPrices[idx - 1];
-        return prev > 0 ? Number((((close - prev) / prev) * 100).toFixed(2)) : 0;
-    });
-
-    if (timeframe === '1D' && slicedReturns.length >= 2 && quoteObj && typeof quoteObj.percentage_change === 'number') {
-        slicedReturns[slicedReturns.length - 1] = Number(Number(quoteObj.percentage_change).toFixed(2));
-    }
-
-    const tickerSym = fullSeries.stats?.ticker || quoteObj?.symbol || '';
-    return {
-        dates: slicedDates,
-        prices: slicedPrices,
-        dailyReturns: slicedReturns,
-        ohlcv: slicedOhlcv,
-        stats: computeStatsFromReturns(tickerSym, slicedReturns),
-        isReal: Boolean(fullSeries.isReal),
-        sourceLabel: fullSeries.sourceLabel || 'Simulated Placeholder',
-        timeframe
-    };
-}
-
-function getFallbackIndices30Day() {
-    const indexDates = [];
-    const d30 = new Date('2026-11-13T12:00:00');
-    for (let i = 0; i < 30; i++) {
-        d30.setDate(d30.getDate() + 1);
-        if (d30.getDay() !== 0 && d30.getDay() !== 6) {
-            indexDates.push(d30.toISOString().split('T')[0]);
-        }
-    }
-    return {
-        dates: indexDates,
-        DOW: indexDates.map((_, i) => Number((0.25 * Math.sin(i / 2) + (i * 0.08)).toFixed(2))),
-        Nasdaq: indexDates.map((_, i) => Number((0.45 * Math.cos(i / 2) + (i * 0.12) - 0.3).toFixed(2))),
-        SP500: indexDates.map((_, i) => Number((0.30 * Math.sin(i / 2.2) + (i * 0.10) - 0.1).toFixed(2))),
-        isReal: false
-    };
-}
-
-const FALLBACK_INDICES_30D = getFallbackIndices30Day();
