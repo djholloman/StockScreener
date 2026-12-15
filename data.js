@@ -36,6 +36,23 @@ const DEMO_QUOTES_MAP = {
     UBER: { name: 'Uber', symbol: 'UBER', current_price: 60.37, change: -0.18, percentage_change: -0.2973, day_high: 61.21, day_low: 59.79, day_open_price: 59.92, previous_close_price: 60.55, isLive: false }
 };
 
+const DEMO_DIVIDENDS_MAP = {
+    AAPL:  { symbol: 'AAPL',  paysDividend: true,  annualDividend: 1.04, frequency: 'Quarterly',   exDivDate: '2026-11-09', payDate: '2026-11-12', payoutRatio: 14.8, cagr5Y: 4.5,  isLive: false },
+    MSFT:  { symbol: 'MSFT',  paysDividend: true,  annualDividend: 3.32, frequency: 'Quarterly',   exDivDate: '2026-11-19', payDate: '2026-12-10', payoutRatio: 24.6, cagr5Y: 10.2, isLive: false },
+    NVDA:  { symbol: 'NVDA',  paysDividend: true,  annualDividend: 0.04, frequency: 'Quarterly',   exDivDate: '2026-12-04', payDate: '2026-12-26', payoutRatio: 1.2,  cagr5Y: 14.9, isLive: false },
+    GOOGL: { symbol: 'GOOGL', paysDividend: true,  annualDividend: 0.84, frequency: 'Quarterly',   exDivDate: '2026-12-07', payDate: '2026-12-14', payoutRatio: 9.4,  cagr5Y: null, isLive: false },
+    META:  { symbol: 'META',  paysDividend: true,  annualDividend: 2.10, frequency: 'Quarterly',   exDivDate: '2026-12-15', payDate: '2026-12-29', payoutRatio: 8.7,  cagr5Y: null, isLive: false },
+    DIS:   { symbol: 'DIS',   paysDividend: true,  annualDividend: 1.00, frequency: 'Semi-Annual', exDivDate: '2026-12-16', payDate: '2027-01-15', payoutRatio: 19.5, cagr5Y: null, isLive: false },
+    AMZN:  { symbol: 'AMZN',  paysDividend: false, annualDividend: 0,    frequency: 'None',        exDivDate: '—',          payDate: '—',          payoutRatio: 0,    cagr5Y: null, isLive: false },
+    PLTR:  { symbol: 'PLTR',  paysDividend: false, annualDividend: 0,    frequency: 'None',        exDivDate: '—',          payDate: '—',          payoutRatio: 0,    cagr5Y: null, isLive: false },
+    TSLA:  { symbol: 'TSLA',  paysDividend: false, annualDividend: 0,    frequency: 'None',        exDivDate: '—',          payDate: '—',          payoutRatio: 0,    cagr5Y: null, isLive: false },
+    NFLX:  { symbol: 'NFLX',  paysDividend: false, annualDividend: 0,    frequency: 'None',        exDivDate: '—',          payDate: '—',          payoutRatio: 0,    cagr5Y: null, isLive: false },
+    UBER:  { symbol: 'UBER',  paysDividend: false, annualDividend: 0,    frequency: 'None',        exDivDate: '—',          payDate: '—',          payoutRatio: 0,    cagr5Y: null, isLive: false },
+    KO:    { symbol: 'KO',    paysDividend: true,  annualDividend: 2.04, frequency: 'Quarterly',   exDivDate: '2026-12-01', payDate: '2026-12-15', payoutRatio: 68.4, cagr5Y: 4.9,  isLive: false },
+    JNJ:   { symbol: 'JNJ',   paysDividend: true,  annualDividend: 5.20, frequency: 'Quarterly',   exDivDate: '2026-11-24', payDate: '2026-12-08', payoutRatio: 46.2, cagr5Y: 5.6,  isLive: false },
+    SCHD:  { symbol: 'SCHD',  paysDividend: true,  annualDividend: 1.05, frequency: 'Quarterly',   exDivDate: '2026-12-11', payDate: '2026-12-16', payoutRatio: null, cagr5Y: 11.4, isLive: false }
+};
+
 const SUMMARY_STATS_MAP = {
     AAPL: { ticker: 'AAPL', mean: 0.000997, std: 0.016085, min: -0.092456, max: 0.153289 },
     AMZN: { ticker: 'AMZN', mean: 0.001242, std: 0.020105, min: -0.089791, max: 0.119770 },
@@ -166,7 +183,6 @@ function hashSymbol(str) {
     return Math.abs(h) % 2147483646 + 1;
 }
 
-// Generate up to ~10 years of weekday trading dates ending Dec 14, 2026
 function getFallbackDates10Y() {
     const dates = [];
     const end = new Date('2026-12-14T12:00:00');
@@ -251,7 +267,6 @@ function buildPlaceholderSeriesForSymbol(symbol, endPriceOverride = null) {
     };
 }
 
-// Slice a full daily series down to the requested timeframe (1D, 5D, 1M, YTD, 1Y, 5Y, 10Y)
 function sliceSeriesByTimeframe(fullSeries, timeframe = '1Y', quoteObj = null) {
     const dates = fullSeries.dates || [];
     const prices = fullSeries.prices || [];
@@ -295,13 +310,7 @@ function sliceSeriesByTimeframe(fullSeries, timeframe = '1Y', quoteObj = null) {
     const slicedOhlcv = ohlcv.slice(startIdx);
 
     const slicedReturns = slicedPrices.map((close, idx) => {
-        if (idx === 0) {
-            // For 1D view (2 points: previous close -> latest), show the latest daily return on bar 2 or 0 on bar 1
-            if (timeframe === '1D' && quoteObj && typeof quoteObj.percentage_change === 'number') {
-                return 0;
-            }
-            return 0;
-        }
+        if (idx === 0) return 0;
         const prev = slicedPrices[idx - 1];
         return prev > 0 ? Number((((close - prev) / prev) * 100).toFixed(2)) : 0;
     });
