@@ -1,13 +1,45 @@
 # Market & Tech Stock Dashboard (GitHub Pages Ready)
 
-Static web application for **GitHub Pages** featuring independent timeframe dropdown menus (**1 Day**, **5 Days**, **1 Month**, **Year to Date**, **1 Year**, **5 Years**, and **10 Years**) for both **Daily Close Price** and **Daily Returns**.
+Static web application for **GitHub Pages** featuring independent timeframe dropdown menus (**1 Day**, **5 Days**, **1 Month**, **Year to Date**, **1 Year**, **5 Years**, and **10 Years**) for **Major Market Indices**, **Daily Close Price**, and **Daily Returns**, a **5-stock default watchlist** (`AAPL`, `NVDA`, `GOOGL`, `AMZN`, `META`), and a dedicated **Dividends & Yield Overview** section.
 
-## What's New in v6
-- **Dedicated Timeframe Dropdowns on Both Sections**: Separate selectors (`priceRangeSelect` and `returnsRangeSelect`) let you analyze **Daily Close Price** and **Daily Returns** across **1 Day**, **5 Days**, **1 Month**, **Year to Date (YTD)**, **1 Year**, **5 Years**, or **10 Years** independently or together.
-- **Dynamic OHLCV Depth & Summary Recalculation**: Switching to `5Y` or `10Y` automatically requests deeper daily OHLCV history when a Twelve Data API key is connected, and updates the Daily Returns Summary Statistics table to match the selected Daily Returns window.
-- **Full Watchlist Sync & Unsmoothed Charts (`tension: 0`)**: Syncs all selected watchlist stocks and renders point-to-point daily closes without cubic smoothing.
+## Files
+
+| File | Role |
+|------|------|
+| `index.html` | Page structure and UI sections |
+| `style.css` | Layout and theme |
+| `data.js` | Demo/placeholder data, constants, and pure helpers |
+| `app.js` | App logic, API sync, charts, and rendering (single entry point) |
+| `README.md` | This file |
+
+## What's Included
+- **Major Market Indices Timeframe Dropdown**: Switch between **1D**, **5D**, **1M**, **YTD**, **1Y**, **5Y**, and **10Y** for DOW (`DIA`), Nasdaq (`QQQ`), and S&P 500 (`SPY`). Uses Finnhub live quotes and/or Twelve Data history (hybrid when both keys are present).
+- **5-Stock Default Watchlist**: Starts with **AAPL**, **NVDA**, **GOOGL**, **AMZN**, and **META** (search/add any ticker).
+- **Independent Timeframe Dropdowns on Price & Returns**: Daily Close Price and Daily Returns across the same timeframes with Chart.js.
+- **Dividends & Yield Overview**: KPI cards, yield comparison chart, Dividend Income Estimator, and payout schedule table.
+- **Company News**: Per-ticker and watchlist news via Finnhub.
+
+## Get Free API Keys
+
+1. **Finnhub** (quotes, search, news, metrics) — https://finnhub.io/register  
+   Free tier: ~**60 calls/min**. Enough for parallel quote + news + metric requests.
+2. **Twelve Data** (daily OHLCV history, multi-year index candles, dividends) — https://twelvedata.com/pricing  
+   Free (Basic) tier: ~**8 credits/min**, **800/day**. History and dividend endpoints typically cost 1 credit each.
+
+Paste keys in the header fields and click **Sync All Watchlist Stocks**. Keys are saved in the browser (`localStorage`: `finnhub_api_key`, `twelvedata_api_key`).
+
+### Free-tier behavior
+- Sync paces Twelve Data requests (~0.9s between calls) so a full 5-stock + indices sync fits the free limit more reliably.
+- The status banner reports real outcomes: quotes/news/OHLCV counts, auth failures, and rate-limit hits (instead of always saying "success").
+- If you hit Twelve Data's limit mid-sync, wait about a minute and click Sync again for the remaining symbols.
+
+You can use **either key alone**:
+- Finnhub only → live quotes, news, dividend metrics, index day quotes
+- Twelve Data only → OHLCV history, index multi-year history, dividend schedule
 
 ## Deploy to GitHub Pages
-1. Extract `github-pages-stock-dashboard-v6.zip`.
-2. Upload `index.html`, `style.css`, `data.js`, `app.js`, and `README.md` to your repository root.
-3. Enable GitHub Pages under **Settings** → **Pages**.
+1. Upload `index.html`, `style.css`, `data.js`, `app.js`, and `README.md` to your repository root (or `docs/` folder).
+2. Enable GitHub Pages under **Settings** → **Pages**.
+
+## Local Preview
+Open `index.html` in a browser, or serve the folder with any static server (e.g. `npx serve .`).

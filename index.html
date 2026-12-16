@@ -12,17 +12,17 @@
         <div class="container header-content">
             <div>
                 <h1>Market & Tech Stock Dashboard</h1>
-                <p class="subtitle">Full-watchlist live sync • Finnhub (Search, Quotes, News) + Twelve Data (Multi-Horizon Daily OHLCV)</p>
+                <p class="subtitle">Full-watchlist live sync • Finnhub (Search, Quotes, News, Metrics) + Twelve Data (Daily OHLCV & Dividends)</p>
             </div>
             <div class="api-controls">
-                <input type="password" id="finnhubKey" placeholder="Finnhub Key (Search, Quotes, News)" title="Finnhub API key for symbol search, live quotes, and company news">
-                <input type="password" id="twelveDataKey" placeholder="Twelve Data Key (Daily OHLCV)" title="Twelve Data API key for daily OHLCV candles">
+                <input type="password" id="finnhubKey" placeholder="Finnhub Key (Search, Quotes, News)" title="Finnhub API key for symbol search, live quotes, company news, and dividend metrics">
+                <input type="password" id="twelveDataKey" placeholder="Twelve Data Key (OHLCV & Dividends)" title="Twelve Data API key for daily OHLCV candles and dividend history">
                 <button id="saveKeyBtn" class="btn primary">Sync All Watchlist Stocks</button>
                 <button id="demoBtn" class="btn secondary">Reset Watchlist</button>
             </div>
         </div>
         <div id="statusBanner" class="status-banner">
-            Enter your <strong>Finnhub</strong> and/or <strong>Twelve Data</strong> API key(s) above and click <strong>Sync All Watchlist Stocks</strong> to replace all placeholder data with live quotes, news, and daily OHLCV history across your entire watchlist.
+            Enter free <strong>Finnhub</strong> and/or <strong>Twelve Data</strong> API key(s) above and click <strong>Sync All Watchlist Stocks</strong> for live quotes, news, OHLCV, and dividends. Demo data stays until you sync. (Free Twelve Data ≈ 8 credits/min — sync is paced automatically.)
         </div>
     </header>
 
@@ -33,14 +33,14 @@
                 <div class="search-header">
                     <div>
                         <h2>Search & Add Any Stock</h2>
-                        <p class="hint">Search by ticker or company name (e.g., <strong>AMD</strong>, <strong>COIN</strong>, <strong>SHOP</strong>, <strong>COST</strong>, <strong>ARM</strong>). Adding a stock immediately syncs its live quote, news, and daily OHLCV history.</p>
+                        <p class="hint">Search by ticker or company name (e.g., <strong>MSFT</strong>, <strong>TSLA</strong>, <strong>AMD</strong>, <strong>JNJ</strong>, <strong>KO</strong>). Adding a stock immediately syncs its quote, news, OHLCV history, and dividend profile.</p>
                     </div>
-                    <div class="watchlist-count" id="watchlistCount">11 stocks in watchlist</div>
+                    <div class="watchlist-count" id="watchlistCount">5 stocks in watchlist</div>
                 </div>
 
                 <div class="search-bar-row">
                     <div class="search-input-wrap">
-                        <input type="text" id="stockSearchInput" placeholder="Search ticker or company name (e.g. NVDA, Shopify, COIN)..." autocomplete="off">
+                        <input type="text" id="stockSearchInput" placeholder="Search ticker or company name (e.g. MSFT, Tesla, JNJ)..." autocomplete="off">
                         <div id="searchDropdown" class="search-dropdown hidden"></div>
                     </div>
                     <button id="addCustomTickerBtn" class="btn primary">+ Add & Sync Ticker</button>
@@ -64,11 +64,25 @@
             </div>
         </section>
 
-        <!-- Section 2: Major Market Indices (30-Day Performance) -->
+        <!-- Section 2: Major Market Indices -->
         <section class="dashboard-section">
             <div class="section-header">
-                <h2>2. Major Market Indices (30-Day Trend)</h2>
-                <span class="badge warning" id="indicesDataBadge">Simulated Placeholder • Connect Twelve Data Key for Real DIA/QQQ/SPY History</span>
+                <div class="title-with-badge">
+                    <h2 id="indicesSectionTitle">2. Major Market Indices (1 Month Trend)</h2>
+                    <span class="badge warning" id="indicesDataBadge">Simulated Placeholder • Connect Twelve Data Key for Real DIA/QQQ/SPY History</span>
+                </div>
+                <div class="timeframe-control">
+                    <label for="indicesRangeSelect">Timeframe:</label>
+                    <select id="indicesRangeSelect" class="range-select" aria-label="Timeframe for Major Market Indices">
+                        <option value="1D">1 Day</option>
+                        <option value="5D">5 Days</option>
+                        <option value="1M" selected>1 Month</option>
+                        <option value="YTD">Year to Date (YTD)</option>
+                        <option value="1Y">1 Year</option>
+                        <option value="5Y">5 Years</option>
+                        <option value="10Y">10 Years</option>
+                    </select>
+                </div>
             </div>
             <div class="card chart-card compact-chart">
                 <div class="chart-wrapper">
@@ -161,10 +175,95 @@
             </div>
         </section>
 
-        <!-- Section 4: Company News Feed -->
+        <!-- Section 4: Dividends & Yield Overview -->
+        <section class="dashboard-section" id="dividendsSection">
+            <div class="section-header">
+                <div class="title-with-badge">
+                    <h2>4. Dividends & Yield Overview</h2>
+                    <span class="badge" id="dividendSourceBadge">Reference Snapshot • Connect Finnhub or Twelve Data for Live Dividends</span>
+                </div>
+                <div class="controls">
+                    <label for="dividendFilterSelect">Show:</label>
+                    <select id="dividendFilterSelect" class="range-select">
+                        <option value="ALL">All Watchlist Stocks</option>
+                        <option value="PAYERS">Dividend Payers Only</option>
+                        <option value="NON_PAYERS">Non-Dividend Stocks</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Dividend KPI Summary Row -->
+            <div class="dividend-kpi-grid" id="dividendKpiGrid">
+                <!-- KPI cards injected via JS -->
+            </div>
+
+            <!-- Dividend Chart & Income Calculator -->
+            <div class="grid-2-col dividend-visual-grid">
+                <div class="card chart-card">
+                    <div class="card-toolbar">
+                        <h3>Watchlist Dividend Yield (%) Comparison</h3>
+                        <span class="table-note">Annualized Forward Yield</span>
+                    </div>
+                    <div class="chart-wrapper compact-div-chart">
+                        <canvas id="dividendYieldChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card calculator-card">
+                    <div class="card-toolbar">
+                        <h3>Dividend Income Estimator</h3>
+                        <span class="badge live">Interactive</span>
+                    </div>
+                    <p class="hint" style="margin-bottom: 12px;">Estimate projected annual and quarterly dividend income for any stock in your watchlist.</p>
+                    <div class="calc-form-grid">
+                        <div class="calc-field">
+                            <label for="calcTickerSelect">Select Stock</label>
+                            <select id="calcTickerSelect"></select>
+                        </div>
+                        <div class="calc-field">
+                            <label for="calcInvestAmount">Position Value ($ USD)</label>
+                            <input type="number" id="calcInvestAmount" value="10000" min="0" step="500">
+                        </div>
+                    </div>
+                    <div class="calc-results-box" id="calcResultsBox">
+                        <!-- Calculator output injected via JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dividend Metrics & Schedule Table -->
+            <div class="card table-card">
+                <div class="table-header-row">
+                    <h3>Watchlist Dividend Schedule & Payout Metrics</h3>
+                    <span class="table-note" id="dividendTableNote">Yields dynamically adjust with live quote prices</span>
+                </div>
+                <div class="table-responsive">
+                    <table id="dividendsTable">
+                        <thead>
+                            <tr>
+                                <th>Ticker</th>
+                                <th>Status</th>
+                                <th>Annual Dividend</th>
+                                <th>Dividend Yield</th>
+                                <th>Frequency</th>
+                                <th>Ex-Dividend Date</th>
+                                <th>Pay Date</th>
+                                <th>Payout Ratio</th>
+                                <th>5Y Div CAGR</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Rows injected via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 5: Company News Feed -->
         <section class="dashboard-section">
             <div class="section-header">
-                <h2>4. Latest Company News</h2>
+                <h2>5. Latest Company News</h2>
                 <div class="controls">
                     <label for="newsFilter">Filter by Ticker:</label>
                     <select id="newsFilter">
@@ -180,7 +279,7 @@
 
     <footer>
         <div class="container">
-            <p>Static Web App for GitHub Pages • Multi-Timeframe Daily OHLCV (1D, 5D, 1M, YTD, 1Y, 5Y, 10Y) • Chart.js (tension: 0)</p>
+            <p>Static Web App for GitHub Pages • Multi-Timeframe Indices & Daily OHLCV (1D, 5D, 1M, YTD, 1Y, 5Y, 10Y) • Dividends & Yield Analytics • Chart.js (tension: 0)</p>
         </div>
     </footer>
 
