@@ -260,10 +260,38 @@
             </div>
         </section>
 
-        <!-- Section 5: Company News Feed -->
+        <!-- Section 5: Fundamentals Explorer -->
+        <section class="dashboard-section" id="fundamentalsSection">
+            <div class="section-header">
+                <div class="title-with-badge">
+                    <h2>5. Fundamentals Explorer</h2>
+                    <span class="badge warning" id="fundamentalsBadge">Connect a Finnhub key to load fundamentals</span>
+                </div>
+                <div class="controls">
+                    <label for="fundTickerSelect">Stock:</label>
+                    <select id="fundTickerSelect" class="range-select"></select>
+                </div>
+            </div>
+            <div class="fund-tabs" id="fundTabs" role="tablist"></div>
+            <p class="table-note" id="fundCategoryNote"></p>
+            <div class="fund-kpi-grid" id="fundKpiGrid"></div>
+            <div class="section-header fund-compare-header">
+                <h3>Compare Across Watchlist</h3>
+                <div class="controls">
+                    <label for="fundMetricSelect">Metric:</label>
+                    <select id="fundMetricSelect" class="range-select"></select>
+                </div>
+            </div>
+            <div class="chart-container" style="height:260px"><canvas id="fundCompareChart"></canvas></div>
+            <div class="table-wrapper">
+                <table id="fundTable"></table>
+            </div>
+        </section>
+
+        <!-- Section 6: Company News Feed -->
         <section class="dashboard-section">
             <div class="section-header">
-                <h2>5. Latest Company News</h2>
+                <h2>6. Latest Company News</h2>
                 <div class="controls">
                     <label for="newsFilter">Filter by Ticker:</label>
                     <select id="newsFilter">

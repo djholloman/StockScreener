@@ -810,3 +810,19 @@ footer {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* Fundamentals Explorer */
+.fund-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.fund-tab { border: 1px solid var(--border-color); background: var(--card-bg); color: var(--text-secondary); padding: 8px 16px; border-radius: 999px; font-weight: 600; font-size: 0.9rem; cursor: pointer; }
+.fund-tab:hover { border-color: var(--primary); color: var(--primary); }
+.fund-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.fund-kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin: 12px 0 20px; }
+.fund-kpi { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px; box-shadow: var(--shadow); }
+.fund-kpi .fund-label { font-size: 0.78rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.fund-kpi .fund-value { font-size: 1.4rem; font-weight: 700; color: var(--text-primary); margin-top: 4px; }
+.fund-kpi .fund-value.na { color: #94a3b8; }
+.fund-kpi .fund-tip { font-size: 0.74rem; color: var(--text-secondary); margin-top: 4px; }
+.fund-kpi .fund-hint { display: inline-block; font-size: 0.7rem; font-weight: 600; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: var(--border-color); color: var(--text-secondary); }
+.fund-compare-header { margin-top: 8px; }
+.fund-empty { grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--text-secondary); background: var(--card-bg); border: 1px dashed var(--border-color); border-radius: 10px; }

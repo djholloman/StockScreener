@@ -17,6 +17,7 @@ Static web application for **GitHub Pages** featuring independent timeframe drop
 - **5-Stock Default Watchlist**: Starts with **AAPL**, **NVDA**, **GOOGL**, **AMZN**, and **META** (search/add any ticker).
 - **Independent Timeframe Dropdowns on Price & Returns**: Daily Close Price and Daily Returns across the same timeframes with Chart.js.
 - **Dividends & Yield Overview**: KPI cards, yield comparison chart, Dividend Income Estimator, and payout schedule table.
+- **Fundamentals Explorer**: Tabs for Valuation, Profitability, Financial Health, Cash Flow, and Growth. Per-stock metric cards, a watchlist comparison chart, and a comparison table. Uses Finnhub's `/stock/metric` data (Finnhub key required).
 - **Company News**: Per-ticker and watchlist news via Finnhub.
 
 ## Get Free API Keys

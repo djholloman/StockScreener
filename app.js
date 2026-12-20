@@ -2,6 +2,7 @@ let indicesChartInstance = null;
 let stockPriceChartInstance = null;
 let dailyReturnsChartInstance = null;
 let dividendYieldChartInstance = null;
+let fundCompareChartInstance = null;
 
 // Active dynamic state
 let watchlist = JSON.parse(localStorage.getItem('custom_watchlist_v4')) || [...DEFAULT_COMPANIES];
@@ -12,6 +13,10 @@ if (!Array.isArray(watchlist) || watchlist.length === 0) {
 let quotesStore = {};
 let historyStore = {};
 let dividendsStore = {};
+let fundamentalsStore = {};
+let fundCategory = 'valuation';
+let fundMetricKey = null;
+let fundTicker = null;
 let newsStore = [...DEMO_NEWS];
 let indicesFullStore = {
     dates: [...FALLBACK_INDICES_10Y.dates],
@@ -229,6 +234,7 @@ document.addEventListener('DOMContentLoaded', () => {
         quotesStore = {};
         historyStore = {};
         dividendsStore = {};
+        fundamentalsStore = {};
         newsStore = [...DEMO_NEWS];
         indicesFullStore = {
             dates: [...FALLBACK_INDICES_10Y.dates],
@@ -666,6 +672,7 @@ async function fetchFinnhubDividendMetricForSymbol(symbol, apiKey, stats = null)
     }
     const payload = result.data;
     const m = payload?.metric || {};
+    if (Object.keys(m).length) fundamentalsStore[symbol] = m;
     const annualDiv = Number(m.dividendPerShareAnnual || m.dividendsPerShareTTM || 0);
     const payout = m.payoutRatioAnnual != null ? Number(m.payoutRatioAnnual) : (m.payoutRatioTTM != null ? Number(m.payoutRatioTTM) : null);
     const cagr5Y = m.dividendGrowthRate5Y != null ? Number(m.dividendGrowthRate5Y) : null;
@@ -956,6 +963,7 @@ function refreshAllUI() {
     renderStockCharts(selectedTicker);
     renderSummaryTable();
     renderDividendSection();
+    renderFundamentals();
     renderNews(document.getElementById('newsFilter').value || 'ALL');
 }
 
@@ -1535,4 +1543,140 @@ function renderNews(filterTicker = 'ALL') {
         `;
         grid.appendChild(card);
     });
+}
+
+
+/* ============================================================
+   FUNDAMENTALS EXPLORER
+   ============================================================ */
+function getFundValue(sym, metric) {
+    const m = fundamentalsStore[sym];
+    if (!m) return null;
+    let v;
+    if (metric.key === 'fcfYield') {
+        const pfcf = Number(m.pfcfShareTTM);
+        v = pfcf > 0 ? 100 / pfcf : null;
+    } else {
+        v = m[metric.key];
+    }
+    if (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) return null;
+    return Number(v);
+}
+
+function formatFund(v, fmt) {
+    if (v === null) return '—';
+    switch (fmt) {
+        case 'x': return `${v.toFixed(2)}x`;
+        case 'pct': return `${v.toFixed(1)}%`;
+        case 'usd': return `$${v.toFixed(2)}`;
+        case 'musd': return Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}T`
+            : Math.abs(v) >= 1e3 ? `$${(v / 1e3).toFixed(1)}B` : `$${v.toFixed(0)}M`;
+        default: return v.toFixed(2);
+    }
+}
+
+function renderFundamentals() {
+    const cats = FUNDAMENTAL_CATEGORIES;
+    const cat = cats[fundCategory];
+    const tickerSel = document.getElementById('fundTickerSelect');
+    const metricSel = document.getElementById('fundMetricSelect');
+    if (!cat || !tickerSel) return;
+
+    // Ticker dropdown
+    if (!watchlist.some(w => w.symbol === fundTicker)) fundTicker = selectedTicker || watchlist[0].symbol;
+    tickerSel.innerHTML = watchlist.map(w => `<option value="${w.symbol}">${w.symbol}</option>`).join('');
+    tickerSel.value = fundTicker;
+    tickerSel.onchange = () => { fundTicker = tickerSel.value; renderFundamentals(); };
+
+    // Category tabs
+    const tabs = document.getElementById('fundTabs');
+    tabs.innerHTML = Object.entries(cats).map(([k, c]) =>
+        `<button type="button" role="tab" class="fund-tab ${k === fundCategory ? 'active' : ''}" data-cat="${k}">${c.label}</button>`
+    ).join('');
+    tabs.querySelectorAll('.fund-tab').forEach(btn => btn.onclick = () => {
+        fundCategory = btn.dataset.cat;
+        fundMetricKey = null;
+        renderFundamentals();
+    });
+    document.getElementById('fundCategoryNote').textContent = cat.note;
+
+    // Badge
+    const loaded = watchlist.filter(w => fundamentalsStore[w.symbol]).length;
+    const badge = document.getElementById('fundamentalsBadge');
+    badge.textContent = loaded
+        ? `Finnhub Live • ${loaded}/${watchlist.length} stocks loaded`
+        : 'Connect a Finnhub key to load fundamentals';
+    badge.className = loaded ? 'badge live' : 'badge warning';
+
+    // KPI cards for the selected ticker
+    const grid = document.getElementById('fundKpiGrid');
+    if (!fundamentalsStore[fundTicker]) {
+        grid.innerHTML = `<div class="fund-empty">No fundamentals loaded for <strong>${fundTicker}</strong> yet. Enter a Finnhub API key and click <strong>Sync All Watchlist Stocks</strong>.</div>`;
+    } else {
+        grid.innerHTML = cat.metrics.map(mt => {
+            const v = getFundValue(fundTicker, mt);
+            const hint = mt.hint === 'high' ? 'Higher is better' : mt.hint === 'low' ? 'Lower is better' : 'Context metric';
+            return `<div class="fund-kpi" title="${mt.tip}">
+                <div class="fund-label">${mt.label}</div>
+                <div class="fund-value ${v === null ? 'na' : ''}">${formatFund(v, mt.fmt)}</div>
+                <div class="fund-tip">${mt.tip}</div>
+                <span class="fund-hint">${hint}</span>
+            </div>`;
+        }).join('');
+    }
+
+    // Metric dropdown for comparison
+    if (!cat.metrics.some(m => m.key === fundMetricKey)) fundMetricKey = cat.metrics[0].key;
+    metricSel.innerHTML = cat.metrics.map(m => `<option value="${m.key}">${m.label}</option>`).join('');
+    metricSel.value = fundMetricKey;
+    metricSel.onchange = () => { fundMetricKey = metricSel.value; renderFundCompare(); };
+
+    renderFundCompare();
+    renderFundTable();
+}
+
+function renderFundCompare() {
+    const cat = FUNDAMENTAL_CATEGORIES[fundCategory];
+    const mt = cat.metrics.find(m => m.key === fundMetricKey) || cat.metrics[0];
+    const canvas = document.getElementById('fundCompareChart');
+    if (!canvas) return;
+    if (fundCompareChartInstance) fundCompareChartInstance.destroy();
+
+    const syms = watchlist.map(w => w.symbol);
+    const vals = syms.map(sym => getFundValue(sym, mt));
+    fundCompareChartInstance = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: syms,
+            datasets: [{
+                label: mt.label,
+                data: vals,
+                backgroundColor: syms.map(sym => sym === fundTicker ? 'rgba(37, 99, 235, 0.9)' : 'rgba(37, 99, 235, 0.35)'),
+                borderRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: { callbacks: { label: c => `${mt.label}: ${formatFund(c.raw === undefined ? null : c.raw, mt.fmt)}` } }
+            },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: '#475569', font: { weight: '600' } } },
+                y: { grid: { color: '#f1f5f9' }, ticks: { color: '#64748b' } }
+            }
+        }
+    });
+}
+
+function renderFundTable() {
+    const cat = FUNDAMENTAL_CATEGORIES[fundCategory];
+    const table = document.getElementById('fundTable');
+    const head = `<thead><tr><th>Ticker</th>${cat.metrics.map(m => `<th title="${m.tip}">${m.label}</th>`).join('')}</tr></thead>`;
+    const body = watchlist.map(w => {
+        const cells = cat.metrics.map(m => `<td>${formatFund(getFundValue(w.symbol, m), m.fmt)}</td>`).join('');
+        return `<tr><td><strong>${w.symbol}</strong></td>${cells}</tr>`;
+    }).join('');
+    table.innerHTML = `${head}<tbody>${body}</tbody>`;
 }

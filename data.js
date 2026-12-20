@@ -401,3 +401,74 @@ function sliceIndicesByTimeframe(fullIndices, timeframe = '1M') {
         timeframe
     };
 }
+
+
+/* ============================================================
+   FUNDAMENTALS CATALOG (Finnhub /stock/metric field names)
+   fmt: 'x' multiple, 'pct' percent, 'num' plain, 'usd' $ per share,
+        'musd' $ millions. hint: which direction is generally favorable.
+   ============================================================ */
+const FUNDAMENTAL_CATEGORIES = {
+    valuation: {
+        label: 'Valuation',
+        note: 'What you pay for each dollar of earnings, sales, book value, and cash flow. Lower is cheaper, but cheap can mean slow growth or higher risk.',
+        metrics: [
+            { key: 'peTTM', label: 'P/E (TTM)', fmt: 'x', hint: 'low', tip: 'Price / trailing 12-month earnings' },
+            { key: 'forwardPE', label: 'Forward P/E', fmt: 'x', hint: 'low', tip: 'Price / expected next-year earnings' },
+            { key: 'psTTM', label: 'P/S (TTM)', fmt: 'x', hint: 'low', tip: 'Price / trailing sales per share' },
+            { key: 'pbQuarterly', label: 'P/B', fmt: 'x', hint: 'low', tip: 'Price / book value per share' },
+            { key: 'pfcfShareTTM', label: 'P/FCF (TTM)', fmt: 'x', hint: 'low', tip: 'Price / free cash flow per share' },
+            { key: 'epsTTM', label: 'EPS (TTM)', fmt: 'usd', hint: 'high', tip: 'Earnings per share, trailing 12 months' },
+            { key: 'marketCapitalization', label: 'Market Cap', fmt: 'musd', hint: null, tip: 'Total market value of equity' },
+            { key: 'enterpriseValue', label: 'Enterprise Value', fmt: 'musd', hint: null, tip: 'Market cap + debt - cash' }
+        ]
+    },
+    profitability: {
+        label: 'Profitability',
+        note: 'How much profit the business keeps from sales and from the capital invested in it. Higher is generally better; compare within an industry.',
+        metrics: [
+            { key: 'grossMarginTTM', label: 'Gross Margin', fmt: 'pct', hint: 'high', tip: 'Gross profit / revenue' },
+            { key: 'operatingMarginTTM', label: 'Operating Margin', fmt: 'pct', hint: 'high', tip: 'Operating income / revenue' },
+            { key: 'netProfitMarginTTM', label: 'Net Margin', fmt: 'pct', hint: 'high', tip: 'Net income / revenue' },
+            { key: 'roeTTM', label: 'Return on Equity', fmt: 'pct', hint: 'high', tip: 'Net income / shareholder equity' },
+            { key: 'roaTTM', label: 'Return on Assets', fmt: 'pct', hint: 'high', tip: 'Net income / total assets' },
+            { key: 'roiTTM', label: 'Return on Investment', fmt: 'pct', hint: 'high', tip: 'Return on invested capital' }
+        ]
+    },
+    health: {
+        label: 'Financial Health',
+        note: 'Ability to pay bills and service debt. Higher liquidity and coverage ratios are safer; lower leverage ratios are safer.',
+        metrics: [
+            { key: 'currentRatioQuarterly', label: 'Current Ratio', fmt: 'x', hint: 'high', tip: 'Current assets / current liabilities' },
+            { key: 'quickRatioQuarterly', label: 'Quick Ratio', fmt: 'x', hint: 'high', tip: 'Liquid assets / current liabilities' },
+            { key: 'totalDebt/totalEquityQuarterly', label: 'Debt / Equity', fmt: 'x', hint: 'low', tip: 'Total debt / shareholder equity (Finnhub reports as a ratio or percent depending on the stock)' },
+            { key: 'longTermDebt/equityQuarterly', label: 'LT Debt / Equity', fmt: 'x', hint: 'low', tip: 'Long-term debt / equity' },
+            { key: 'netInterestCoverageTTM', label: 'Interest Coverage', fmt: 'x', hint: 'high', tip: 'Operating income / interest expense' },
+            { key: 'beta', label: 'Beta', fmt: 'num', hint: null, tip: 'Volatility vs. the market (1.0 = market)' }
+        ]
+    },
+    cashflow: {
+        label: 'Cash Flow',
+        note: 'Cash the business actually generates. Free cash flow funds dividends, buybacks, and growth without new borrowing.',
+        metrics: [
+            { key: 'freeCashFlowTTM', label: 'Free Cash Flow (TTM)', fmt: 'musd', hint: 'high', tip: 'Operating cash flow - capital spending' },
+            { key: 'freeCashFlowPerShareTTM', label: 'FCF / Share', fmt: 'usd', hint: 'high', tip: 'Free cash flow per share' },
+            { key: 'cashFlowPerShareTTM', label: 'Cash Flow / Share', fmt: 'usd', hint: 'high', tip: 'Operating cash flow per share' },
+            { key: 'fcfYield', label: 'FCF Yield', fmt: 'pct', hint: 'high', tip: 'Calculated: 1 / (P/FCF). Free cash flow relative to price', derived: true },
+            { key: 'cashPerSharePerShareAnnual', label: 'Cash / Share', fmt: 'usd', hint: 'high', tip: 'Cash and equivalents per share' },
+            { key: 'dividendYieldIndicatedAnnual', label: 'Dividend Yield', fmt: 'pct', hint: null, tip: 'Indicated annual dividend / price' }
+        ]
+    },
+    growth: {
+        label: 'Growth',
+        note: 'How fast sales and earnings are expanding. Consistent multi-year growth matters more than a single strong quarter.',
+        metrics: [
+            { key: 'revenueGrowthTTMYoy', label: 'Revenue Growth (TTM YoY)', fmt: 'pct', hint: 'high', tip: 'Trailing 12-month revenue vs. a year earlier' },
+            { key: 'revenueGrowth3Y', label: 'Revenue CAGR (3Y)', fmt: 'pct', hint: 'high', tip: '3-year compound annual growth' },
+            { key: 'revenueGrowth5Y', label: 'Revenue CAGR (5Y)', fmt: 'pct', hint: 'high', tip: '5-year compound annual growth' },
+            { key: 'epsGrowthTTMYoy', label: 'EPS Growth (TTM YoY)', fmt: 'pct', hint: 'high', tip: 'Trailing 12-month EPS vs. a year earlier' },
+            { key: 'epsGrowth3Y', label: 'EPS CAGR (3Y)', fmt: 'pct', hint: 'high', tip: '3-year compound annual EPS growth' },
+            { key: 'epsGrowth5Y', label: 'EPS CAGR (5Y)', fmt: 'pct', hint: 'high', tip: '5-year compound annual EPS growth' }
+        ]
+    }
+};
