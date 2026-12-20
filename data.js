@@ -585,3 +585,16 @@ function analyzeArticleSentiment(article) {
         .sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight)).slice(0, 4);
     return { score: Number(score.toFixed(2)), label, tone, drivers: top };
 }
+
+
+/* ============================================================
+   CHART THEME (light / dark). Charts read colors from CT so they
+   can be restyled when the user switches theme.
+   ============================================================ */
+const CT = { text: '#475569', muted: '#64748b', grid: '#f1f5f9', ink: '#0f172a', border: '#e2e8f0', surface: '#ffffff', faint: '#94a3b8' };
+function setChartTheme(dark) {
+    Object.assign(CT, dark
+        ? { text: '#cbd5e1', muted: '#94a3b8', grid: '#1f2b45', ink: '#f1f5f9', border: '#334155', surface: '#111a2e', faint: '#64748b' }
+        : { text: '#475569', muted: '#64748b', grid: '#f1f5f9', ink: '#0f172a', border: '#e2e8f0', surface: '#ffffff', faint: '#94a3b8' });
+    if (typeof Chart !== 'undefined' && Chart.defaults) { Chart.defaults.color = CT.text; Chart.defaults.borderColor = CT.grid; }
+}

@@ -6,6 +6,7 @@
 (function () {
     'use strict';
 
+    const IMPORTER_VERSION = '3.1.2';
     const cfg = window.APP_CONFIG || {};
     const proxyMode = Boolean(cfg.apiBase);
     const $ = id => document.getElementById(id);
@@ -67,8 +68,15 @@
                 <input id="pfCost" type="number" min="0" step="any" placeholder="Cost / share ($)" style="width:130px">
                 <button id="pfAdd" class="btn primary" type="button">Add Lot</button>
                 <button id="pfExport" class="btn secondary" type="button">Export CSV</button>
-                <label class="btn secondary">Import CSV<input type="file" id="pfImport" accept=".csv,text/csv,.txt" hidden></label>
+                <button id="pfImportBtn" class="btn secondary" type="button">Import CSV</button>
+                <input type="file" id="pfImport" accept=".csv,text/csv,.txt" tabindex="-1" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+                <button id="pfPasteBtn" class="btn secondary" type="button">Paste CSV</button>
                 <label class="candle-toggle"><input type="checkbox" id="pfReplace" checked> Replace existing holdings on import</label>
+            </div>
+            <div class="pf-status" id="pfStatus">Ready to import. Importer v${IMPORTER_VERSION}</div>
+            <div id="pfPasteBox" style="display:none;margin-bottom:12px">
+                <textarea id="pfPaste" rows="6" style="width:100%;padding:8px;border:1px solid var(--border-color);border-radius:8px;font-family:monospace;font-size:0.8rem" placeholder="Open your Schwab positions CSV in a text editor, copy everything, and paste it here."></textarea>
+                <button id="pfPasteGo" class="btn primary" type="button" style="margin-top:6px">Import Pasted Text</button>
             </div>
             <div class="candle-stats" id="pfKpis"></div>
             <div class="ex-two">
@@ -86,16 +94,27 @@
             renderPortfolio();
         };
         $('pfExport').onclick = () => downloadCSV('portfolio.csv', [['ticker', 'shares', 'cost'], ...holdings.map(h => [h.symbol, h.shares, h.cost])]);
-        $('pfImport').onchange = async e => {
-            const f = e.target.files[0]; e.target.value = '';   // reset so the same file can be re-selected
-            if (!f) return;
-            let result;
-            try { result = parseHoldingsCSV(await f.text()); } catch (err) { result = { lots: [], notes: ['Could not read that file.'] }; }
-            if (!result.lots.length) { $('pfNote').textContent = 'No holdings imported. ' + result.notes.join(' '); return; }
+        const status = (msg, kind) => { const el = $('pfStatus'); el.textContent = msg; el.className = 'pf-status ' + (kind || ''); $('pfNote').textContent = ''; };
+        const readText = f => f.text ? f.text() : new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsText(f); });
+        const doImport = text => {
+            const result = parseHoldingsCSV(text);
+            if (!result.lots.length) { status('No holdings imported. ' + result.notes.join(' '), 'err'); return; }
             if ($('pfReplace').checked) holdings = [];
             result.lots.forEach(l => addLot(l.symbol, l.shares, l.cost, l.filePx));
-            $('pfNote').textContent = `Imported ${result.lots.length} position(s)${$('pfReplace').checked ? ', replacing your previous holdings' : ''}. Prices marked * come from your file; add a ticker to your watchlist for live quotes. ` + result.notes.join(' ');
+            status(`Imported ${result.lots.length} position(s)${$('pfReplace').checked ? ', replacing your previous holdings' : ''}. Prices marked * come from your file; add a ticker to your watchlist for live quotes. ` + result.notes.join(' '), 'ok');
             renderPortfolio();
+        };
+        $('pfImportBtn').onclick = () => $('pfImport').click();
+        $('pfImport').onchange = async e => {
+            const f = e.target.files && e.target.files[0];
+            if (!f) { status('No file was selected.', 'err'); return; }
+            status(`Reading ${f.name}…`);
+            try { const text = await readText(f); e.target.value = ''; doImport(text); }
+            catch (err) { console.error('Portfolio import failed:', err); status(`Import failed: ${err && err.message ? err.message : err}`, 'err'); }
+        };
+        $('pfPasteBtn').onclick = () => { const b = $('pfPasteBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; };
+        $('pfPasteGo').onclick = () => {
+            try { doImport($('pfPaste').value); } catch (err) { console.error(err); status(`Import failed: ${err && err.message ? err.message : err}`, 'err'); }
         };
         $('pfTable').addEventListener('click', e => {
             const b = e.target.closest('[data-rm]'); if (!b) return;
@@ -475,7 +494,7 @@
         const res = await Promise.all(all.map(([s]) => finnhubGet('quote', { symbol: s })));
         const val = {}; all.forEach(([s], i) => { if (res[i].ok && isNum(res[i].data?.dp) && res[i].data.c) val[s] = { dp: res[i].data.dp, c: res[i].data.c }; });
         const tile = ([s, n]) => { const q = val[s]; const a = q ? Math.min(0.8, Math.abs(q.dp) / 3.5 + 0.12) : 0;
-            const bg = !q ? '#f1f5f9' : q.dp >= 0 ? `rgba(22,163,74,${a})` : `rgba(220,38,38,${a})`;
+            const bg = !q ? 'var(--bg-color)' : q.dp >= 0 ? `rgba(22,163,74,${a})` : `rgba(220,38,38,${a})`;
             return `<div class="heat-tile" style="background:${bg};color:${q && a > 0.5 ? '#fff' : 'var(--text-primary)'}"><div class="ht-name">${n}</div><div class="ht-sym">${s}</div><div class="ht-val">${q ? fmtPct(q.dp) : '—'}</div></div>`; };
         $('mktGrid').innerHTML = MARKETS.map(tile).join('');
         $('secGrid').innerHTML = SECTORS.slice().sort((a, b) => (val[b[0]]?.dp ?? -99) - (val[a[0]]?.dp ?? -99)).map(tile).join('');

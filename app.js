@@ -16,6 +16,7 @@ let quotesStore = {};
 let historyStore = {};
 let dividendsStore = {};
 let fundamentalsStore = {};
+let fundamentalsSeries = {};
 let fundCategory = 'valuation';
 let fundMetricKey = null;
 let fundTicker = null;
@@ -691,7 +692,7 @@ async function fetchFinnhubDividendMetricForSymbol(symbol, apiKey, stats = null)
     }
     const payload = result.data;
     const m = payload?.metric || {};
-    if (Object.keys(m).length) { m.__fetchedAt = Date.now(); fundamentalsStore[symbol] = m; }
+    if (Object.keys(m).length) { m.__fetchedAt = Date.now(); fundamentalsStore[symbol] = m; fundamentalsSeries[symbol] = (payload && payload.series && payload.series.annual) || null; }
     const annualDiv = Number(m.dividendPerShareAnnual || m.dividendsPerShareTTM || 0);
     const payout = m.payoutRatioAnnual != null ? Number(m.payoutRatioAnnual) : (m.payoutRatioTTM != null ? Number(m.payoutRatioTTM) : null);
     const cagr5Y = m.dividendGrowthRate5Y != null ? Number(m.dividendGrowthRate5Y) : null;
@@ -1182,15 +1183,15 @@ function renderIndicesChart() {
             },
             scales: {
                 x: {
-                    ticks: { maxTicksLimit: 10, color: '#64748b' },
+                    ticks: { maxTicksLimit: 10, color: CT.muted },
                     grid: { display: false }
                 },
                 y: {
                     ticks: {
-                        color: '#64748b',
+                        color: CT.muted,
                         callback: (val) => `${val > 0 ? '+' : ''}${val}%`
                     },
-                    grid: { color: '#f1f5f9' }
+                    grid: { color: CT.grid }
                 }
             }
         }
@@ -1241,13 +1242,13 @@ function renderStockCharts(ticker) {
                 }
             },
             scales: {
-                x: { ticks: { maxTicksLimit: 8, color: '#64748b' }, grid: { display: false } },
+                x: { ticks: { maxTicksLimit: 8, color: CT.muted }, grid: { display: false } },
                 y: {
                     ticks: {
-                        color: '#64748b',
+                        color: CT.muted,
                         callback: (val) => `$${val}`
                     },
-                    grid: { color: '#f1f5f9' }
+                    grid: { color: CT.grid }
                 }
             }
         }
@@ -1281,13 +1282,13 @@ function renderStockCharts(ticker) {
                 }
             },
             scales: {
-                x: { ticks: { maxTicksLimit: 8, color: '#64748b' }, grid: { display: false } },
+                x: { ticks: { maxTicksLimit: 8, color: CT.muted }, grid: { display: false } },
                 y: {
                     ticks: {
-                        color: '#64748b',
+                        color: CT.muted,
                         callback: (val) => `${val}%`
                     },
-                    grid: { color: '#f1f5f9' }
+                    grid: { color: CT.grid }
                 }
             }
         }
@@ -1448,12 +1449,12 @@ function renderDividendYieldChart() {
                 }
             },
             scales: {
-                x: { grid: { display: false }, ticks: { color: '#475569', font: { weight: '600' } } },
+                x: { grid: { display: false }, ticks: { color: CT.text, font: { weight: '600' } } },
                 y: {
                     beginAtZero: true,
-                    grid: { color: '#f1f5f9' },
+                    grid: { color: CT.grid },
                     ticks: {
-                        color: '#64748b',
+                        color: CT.muted,
                         callback: (val) => `${val}%`
                     }
                 }
@@ -1547,9 +1548,12 @@ function renderNews(filterTicker = 'ALL') {
 
     filtered.forEach(article => {
         const sent = analyzeArticleSentiment(article);
-        const drivers = sent.drivers.length
-            ? sent.drivers.map(d => `${d.term} (${d.weight > 0 ? '+' : ''}${d.weight})`).join(', ')
-            : 'no strong sentiment words found';
+        const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const drivers = sent.reason
+            ? esc(sent.reason)
+            : sent.drivers.length
+                ? sent.drivers.map(d => `${d.term} (${d.weight > 0 ? '+' : ''}${d.weight})`).join(', ')
+                : 'no strong sentiment words found';
         const pos = Math.round((sent.score + 1) * 50);
         const card = document.createElement('article');
         card.className = 'news-card';
@@ -1564,11 +1568,11 @@ function renderNews(filterTicker = 'ALL') {
                 </h3>
                 <p class="news-summary">${article.summary}</p>
                 <div class="sentiment-row" title="Key words: ${drivers.replace(/"/g, '&quot;')}">
-                    <span class="sentiment-badge ${sent.tone}">${sent.label}</span>
+                    <span class="sentiment-badge ${sent.tone}">${sent.label}${sent.ai ? ' · AI' : ''}</span>
                     <span class="sentiment-score">${sent.score > 0 ? '+' : ''}${sent.score.toFixed(2)}</span>
                     <div class="sentiment-meter" aria-hidden="true"><span class="sentiment-marker" style="left:${pos}%"></span></div>
                 </div>
-                <div class="sentiment-drivers">Drivers: ${drivers}</div>
+                <div class="sentiment-drivers">${sent.ai ? 'AI rationale' : 'Drivers'}: ${drivers}</div>
             </div>
             <div class="news-footer">
                 Published: ${article.published_at_cdt}
@@ -1692,14 +1696,14 @@ function renderFundCompare() {
             ctx.save();
             ctx.font = '600 12px sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillStyle = '#0f172a';
+            ctx.fillStyle = CT.ink;
             meta.data.forEach((bar, i) => {
                 const v = vals[i];
                 if (v === null) {
-                    ctx.fillStyle = '#94a3b8';
+                    ctx.fillStyle = CT.faint;
                     ctx.fillText('n/a', bar.x, chart.scales.y.getPixelForValue(0) - 6);
                 } else {
-                    ctx.fillStyle = '#0f172a';
+                    ctx.fillStyle = CT.ink;
                     const y = v >= 0 ? bar.y - 6 : bar.y + 14;
                     ctx.fillText(formatFund(v, mt.fmt), bar.x, y);
                 }
@@ -1726,15 +1730,15 @@ function renderFundCompare() {
             layout: { padding: { top: 18 } },
             plugins: {
                 legend: { display: false },
-                title: { display: true, text: `${mt.label} by Stock`, color: '#0f172a', font: { size: 14, weight: '700' } },
+                title: { display: true, text: `${mt.label} by Stock`, color: CT.ink, font: { size: 14, weight: '700' } },
                 tooltip: { callbacks: { label: c => `${mt.label}: ${formatFund(c.raw === undefined ? null : c.raw, mt.fmt)}` } }
             },
             scales: {
-                x: { grid: { display: false }, ticks: { color: '#475569', font: { weight: '600' } } },
+                x: { grid: { display: false }, ticks: { color: CT.text, font: { weight: '600' } } },
                 y: {
-                    grid: { color: '#f1f5f9' },
-                    ticks: { color: '#64748b' },
-                    title: { display: true, text: unitLabel, color: '#475569', font: { weight: '600' } }
+                    grid: { color: CT.grid },
+                    ticks: { color: CT.muted },
+                    title: { display: true, text: unitLabel, color: CT.text, font: { weight: '600' } }
                 }
             }
         }
@@ -1810,11 +1814,11 @@ function initCandlestickChart() {
     }
     candleChart = LightweightCharts.createChart(el, {
         autoSize: true,
-        layout: { background: { color: '#ffffff' }, textColor: '#475569' },
-        grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+        layout: { background: { color: CT.surface }, textColor: CT.text },
+        grid: { vertLines: { color: CT.grid }, horzLines: { color: CT.grid } },
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-        rightPriceScale: { borderColor: '#e2e8f0' },
-        timeScale: { borderColor: '#e2e8f0', rightOffset: 4 }
+        rightPriceScale: { borderColor: CT.border },
+        timeScale: { borderColor: CT.border, rightOffset: 4 }
     });
     candleSeries = candleChart.addCandlestickSeries({
         upColor: '#16a34a', downColor: '#dc2626',

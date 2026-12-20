@@ -10,6 +10,7 @@ Static web application for **GitHub Pages** featuring independent timeframe drop
 | `style.css` | Layout and theme |
 | `data.js` | Demo/placeholder data, constants, and pure helpers |
 | `app.js` | App logic, API sync, charts, and rendering |
+| `extras2.js` | Dark mode, watchlists, indicators, alerts, peers & statements, rates, AI sentiment |
 | `extras.js` | Portfolio, screener, earnings, risk, DCF, sectors, nav, sharing |
 | `config.js` | Deployment settings (`apiBase` for proxy mode) |
 | `server/` | Optional FastAPI proxy that keeps keys server-side and caches responses |
@@ -27,6 +28,13 @@ Static web application for **GitHub Pages** featuring independent timeframe drop
 ## New in 3.1
 - **Portfolio Tracker** (cost basis, gain/loss, allocation, CSV import/export), **Screener & Composite Score**, **Earnings / Analyst / Insider data**, **Risk Analytics** (volatility, drawdown, Sharpe, beta, correlation matrix), **DCF model** with sensitivity table, **Sector Heatmap**, sticky section navigation, shareable watchlist links (`?w=AAPL,NVDA`), and a CSV export.
 - **Backend proxy (`/server`)** so you can share the site without exposing API keys. See `server/README.md`.
+
+## New in 3.2
+- **Chart:** RSI, MACD, and Bollinger Bands on the candlestick chart (synced zoom).
+- **Peers, sector context & multi-year statements:** peer comparison with peer medians, multi-year ratio trends, and 5 years of 10-K income, cash flow, and balance sheet data.
+- **Price alerts** (in-page toast + optional desktop notifications), **multiple watchlists**, and **dark mode**.
+- **Rates & VIX:** Treasury yield curve and VIX from FRED (proxy required).
+- **AI news sentiment:** optional model-based scoring through the proxy (keyword scoring remains the default).
 
 ## Get Free API Keys
 
