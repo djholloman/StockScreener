@@ -100,13 +100,25 @@ async function fetchJson(url, { label = 'request' } = {}) {
             data = null;
         }
 
+        const serverMsg = data && data.message ? String(data.message) : '';
+        const planRestricted = /plan|upgrade|subscription|exclusively|available (only )?(on|for|with)/i.test(serverMsg);
+
         if (res.status === 401 || res.status === 403) {
+            if (planRestricted) {
+                return {
+                    ok: false,
+                    status: res.status,
+                    data,
+                    errorType: 'plan',
+                    message: `Not included in your current plan (${label}). ${serverMsg}`
+                };
+            }
             return {
                 ok: false,
                 status: res.status,
                 data,
                 errorType: 'auth',
-                message: `Invalid or unauthorized API key (${label}).`
+                message: `Invalid or unauthorized API key (${label}).${serverMsg ? ' Server said: ' + serverMsg : ''}`
             };
         }
         if (res.status === 429) {
@@ -133,7 +145,8 @@ async function fetchJson(url, { label = 'request' } = {}) {
             const msg = data.message || 'API error';
             const lower = String(msg).toLowerCase();
             let errorType = 'api';
-            if (/api key|invalid|unauthorized|not valid|permission/i.test(lower)) errorType = 'auth';
+            if (/plan|upgrade|subscription|exclusively/i.test(lower)) errorType = 'plan';
+            else if (/api key|apikey|unauthorized|not valid|permission/i.test(lower)) errorType = 'auth';
             else if (/limit|credit|rate|quota/i.test(lower)) errorType = 'rate';
             return { ok: false, status: res.status, data, errorType, message: msg };
         }
@@ -161,15 +174,17 @@ function createSyncStats() {
         indicesOk: false,
         authErrors: [],
         rateErrors: [],
+        planErrors: [],
         otherErrors: []
     };
 }
 
 function recordFetchError(stats, result, context) {
-    if (!result || result.ok) return;
+    if (!result || result.ok || !stats) return;
     const msg = `${context}: ${result.message || result.errorType || 'failed'}`;
     if (result.errorType === 'auth') stats.authErrors.push(msg);
     else if (result.errorType === 'rate') stats.rateErrors.push(msg);
+    else if (result.errorType === 'plan') stats.planErrors.push(msg);
     else stats.otherErrors.push(msg);
 }
 
@@ -547,10 +562,13 @@ async function syncEntireWatchlist(finnhubKey, twelveKey) {
         return;
     }
 
+    const planNote = stats.planErrors.length
+        ? ` Twelve Data dividends aren't included in your plan, so dividend data comes from Finnhub instead.`
+        : '';
     const rateNote = stats.rateErrors.length
         ? ` Some Twelve Data calls hit the free-tier limit — partial data loaded; wait a minute and re-sync for the rest.`
         : '';
-    setBanner(`Synced: ${summary}.${rateNote}`, stats.rateErrors.length ? 'warning' : 'success');
+    setBanner(`Synced: ${summary}.${planNote}${rateNote}`, stats.rateErrors.length ? 'warning' : 'success');
 }
 
 async function syncSingleStock(symbol, finnhubKey, twelveKey, outputsize = 252, stats = null) {
