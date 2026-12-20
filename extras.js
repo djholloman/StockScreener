@@ -93,9 +93,8 @@
             try { result = parseHoldingsCSV(await f.text()); } catch (err) { result = { lots: [], notes: ['Could not read that file.'] }; }
             if (!result.lots.length) { $('pfNote').textContent = 'No holdings imported. ' + result.notes.join(' '); return; }
             if ($('pfReplace').checked) holdings = [];
-            result.lots.forEach(l => addLot(l.symbol, l.shares, l.cost));
-            for (const h of holdings) await ensureOnWatchlist(h.symbol);
-            $('pfNote').textContent = `Imported ${result.lots.length} position(s)${$('pfReplace').checked ? ', replacing your previous holdings' : ''}. ` + result.notes.join(' ');
+            result.lots.forEach(l => addLot(l.symbol, l.shares, l.cost, l.filePx));
+            $('pfNote').textContent = `Imported ${result.lots.length} position(s)${$('pfReplace').checked ? ', replacing your previous holdings' : ''}. Prices marked * come from your file; add a ticker to your watchlist for live quotes. ` + result.notes.join(' ');
             renderPortfolio();
         };
         $('pfTable').addEventListener('click', e => {
@@ -129,34 +128,38 @@
     // and our own ticker,shares,cost files.
     function parseHoldingsCSV(text) {
         const rows = parseCSV(text), notes = [], lots = [];
-        const hi = rows.findIndex(r => { const l = r.map(x => x.trim().toLowerCase());
-            return l.some(x => x === 'symbol' || x === 'ticker') && l.some(x => x === 'quantity' || x === 'shares' || x === 'qty'); });
+        const aliases = r => r.map(x => { const t = x.trim().toLowerCase(), m = t.match(/^(.*?)\s*\((.*)\)\s*$/); return m ? [t, m[1].trim(), m[2].trim()] : [t]; });
+        const has = (cellAliases, names) => cellAliases.some(a => names.includes(a));
+        const SYM = ['symbol', 'ticker'], QTY = ['quantity', 'shares', 'qty'];
+        const hi = rows.findIndex(r => { const al = aliases(r); return al.some(c => has(c, SYM)) && al.some(c => has(c, QTY)); });
         if (hi < 0) return { lots, notes: ['Could not find a header row with Symbol and Quantity columns. Make sure you exported the Positions (holdings) file, not transaction history.'] };
-        const head = rows[hi].map(x => x.trim().toLowerCase());
-        const col = fn => head.findIndex(fn);
-        const iSym = col(x => x === 'symbol' || x === 'ticker'), iQty = col(x => x === 'quantity' || x === 'shares' || x === 'qty');
-        const iPrice = col(x => x === 'price' || x === 'last price'), iType = col(x => x === 'security type' || x === 'asset type');
-        let iCost = col(x => x === 'cost basis' || x === 'cost basis total' || x === 'total cost basis'), costIsTotal = true;
-        if (iCost < 0) { iCost = col(x => x === 'cost' || x === 'cost per share' || x === 'average cost basis' || x === 'avg cost' || x === 'average cost'); costIsTotal = false; }
+        const al = aliases(rows[hi]);
+        const col = names => al.findIndex(c => has(c, names));
+        const iSym = col(SYM), iQty = col(QTY);
+        const iPrice = col(['price', 'last price']), iType = col(['security type', 'asset type']);
+        let iCost = col(['cost/share', 'cost per share', 'average cost basis', 'avg cost', 'average cost', 'cost']), costIsTotal = false;
+        if (iCost < 0) { iCost = col(['cost basis', 'cost basis total', 'total cost basis']); costIsTotal = true; }
         const noCost = [], skipped = [];
         rows.slice(hi + 1).forEach(r => {
             const raw = (r[iSym] || '').trim(); if (!raw) return;
-            if (/^(cash|account total|total|pending|--)/i.test(raw) || /\s/.test(raw) || /cash/i.test(r[iType] || '')) { if (!/^account total|^total/i.test(raw)) skipped.push(raw); return; }
+            if (/^(cash|account total|positions total|total|pending|--)/i.test(raw) || /total$/i.test(raw) || /\s/.test(raw) || /cash/i.test(r[iType] || '')) { if (!/total/i.test(raw)) skipped.push(raw); return; }
             const sym = cleanSym(raw.replace('/', '.')), qty = parseMoney(r[iQty]);
             if (!sym || !(qty > 0)) { skipped.push(raw); return; }
             let cost = iCost >= 0 ? parseMoney(r[iCost]) : NaN;
             if (Number.isFinite(cost) && costIsTotal) cost = cost / qty;
             if (!Number.isFinite(cost) || cost < 0) { const px = iPrice >= 0 ? parseMoney(r[iPrice]) : NaN; cost = Number.isFinite(px) ? px : 0; noCost.push(sym); }
-            lots.push({ symbol: sym, shares: qty, cost: Number(cost.toFixed(4)) });
+            const fpx = iPrice >= 0 ? parseMoney(r[iPrice]) : NaN;
+            lots.push({ symbol: sym, shares: qty, cost: Number(cost.toFixed(4)), filePx: Number.isFinite(fpx) && fpx > 0 ? fpx : null });
         });
         if (noCost.length) notes.push(`No cost basis in the file for ${noCost.join(', ')}; used the current price, so gain/loss shows 0% for those until you edit them.`);
         if (skipped.length) notes.push(`Skipped ${skipped.length} row(s) (cash, options, or unsupported): ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? '…' : ''}.`);
         return { lots, notes };
     }
-    function addLot(sym, shares, cost) {
+    function addLot(sym, shares, cost, filePx) {
         const h = holdings.find(x => x.symbol === sym);
         if (h) { h.cost = Number(((h.shares * h.cost + shares * cost) / (h.shares + shares)).toFixed(4)); h.shares += shares; }
         else holdings.push({ symbol: sym, shares, cost });
+        if (filePx) holdings.find(x => x.symbol === sym).filePx = filePx;
         saveHoldings();
     }
     async function ensureOnWatchlist(sym) {
@@ -169,11 +172,14 @@
     function renderPortfolio() {
         if (!$('pfTable')) return;
         const rows = holdings.map(h => {
-            const px = Number(priceOf(h.symbol)); const has = Number.isFinite(px) && px > 0;
+            const qt = quotesStore[h.symbol] || {}; const live = Number(qt.current_price);
+            // only trust a quote that is genuinely live; otherwise prefer the price from the imported file
+            const liveOk = Number.isFinite(live) && live > 0 && (qt.isLive || !(Number(h.filePx) > 0));
+            const px = liveOk ? live : Number(h.filePx); const has = Number.isFinite(px) && px > 0;
             const value = has ? px * h.shares : null, cost = h.shares * h.cost;
             const q = quotesStore[h.symbol] || {};
-            return { ...h, px: has ? px : null, value, costTotal: cost, gain: has ? value - cost : null,
-                gainPct: has && cost > 0 ? (value - cost) / cost * 100 : null, day: has && isNum(q.change) ? q.change * h.shares : null };
+            return { ...h, fromFile: has && !liveOk, px: has ? px : null, value, costTotal: cost, gain: has ? value - cost : null,
+                gainPct: has && cost > 0 ? (value - cost) / cost * 100 : null, day: liveOk && isNum(q.change) ? q.change * h.shares : null };
         });
         const priced = rows.filter(r => r.value !== null);
         const totalVal = priced.reduce((t, r) => t + r.value, 0), totalCost = priced.reduce((t, r) => t + r.costTotal, 0);
@@ -185,7 +191,7 @@
         ].join('') : '';
         $('pfTable').innerHTML = rows.length
             ? `<thead><tr><th>Ticker</th><th>Shares</th><th>Cost</th><th>Price</th><th>Value</th><th>Gain / Loss</th><th>Weight</th><th></th></tr></thead><tbody>${rows.map(r =>
-                `<tr><td><strong>${r.symbol}</strong></td><td>${r.shares}</td><td>${fmtUsd(r.cost)}</td><td>${fmtUsd(r.px)}</td><td>${fmtUsd(r.value)}</td>
+                `<tr><td><strong>${r.symbol}</strong></td><td>${r.shares}</td><td>${fmtUsd(r.cost)}</td><td>${fmtUsd(r.px)}${r.fromFile ? '*' : ''}</td><td>${fmtUsd(r.value)}</td>
                 <td class="${cls(r.gain)}">${r.gain === null ? '—' : `${fmtUsd(r.gain)} (${fmtPct(r.gainPct)})`}</td>
                 <td>${r.value !== null && totalVal > 0 ? (r.value / totalVal * 100).toFixed(1) + '%' : '—'}</td>
                 <td><button class="chip-remove" data-rm="${r.symbol}" title="Remove ${r.symbol}" aria-label="Remove ${r.symbol}">×</button></td></tr>`).join('')}</tbody>`
@@ -193,7 +199,7 @@
         if (charts.pf) charts.pf.destroy();
         charts.pf = null;
         if (priced.length) {
-            const pal = ['#2563eb', '#16a34a', '#f59e0b', '#7c3aed', '#dc2626', '#0891b2', '#db2777', '#65a30d', '#ea580c', '#475569'];
+            const pal = priced.map((_, i) => `hsl(${(i * 47) % 360} 62% ${i % 2 ? 58 : 45}%)`);
             charts.pf = new Chart($('pfChart').getContext('2d'), {
                 type: 'doughnut',
                 data: { labels: priced.map(r => r.symbol), datasets: [{ data: priced.map(r => Number(r.value.toFixed(2))), backgroundColor: priced.map((_, i) => pal[i % pal.length]) }] },
