@@ -1642,8 +1642,39 @@ function renderFundCompare() {
     if (!canvas) return;
     if (fundCompareChartInstance) fundCompareChartInstance.destroy();
 
+    document.getElementById('fundCompareTitle').textContent = `Compare Across Watchlist: ${mt.label}`;
+    document.getElementById('fundCompareSubtitle').textContent =
+        `${mt.tip}. ${mt.hint === 'high' ? 'Higher is generally better.' : mt.hint === 'low' ? 'Lower is generally better.' : 'Interpret in context.'}`;
+
+    const unitLabel = { x: 'Multiple (x)', pct: 'Percent (%)', usd: 'US dollars ($)', musd: '$ millions', num: 'Value' }[mt.fmt];
     const syms = watchlist.map(w => w.symbol);
     const vals = syms.map(sym => getFundValue(sym, mt));
+
+    // Draws each bar's value above it (or "n/a" when the data is missing)
+    const valueLabels = {
+        id: 'fundValueLabels',
+        afterDatasetsDraw(chart) {
+            const { ctx } = chart;
+            const meta = chart.getDatasetMeta(0);
+            ctx.save();
+            ctx.font = '600 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#0f172a';
+            meta.data.forEach((bar, i) => {
+                const v = vals[i];
+                if (v === null) {
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.fillText('n/a', bar.x, chart.scales.y.getPixelForValue(0) - 6);
+                } else {
+                    ctx.fillStyle = '#0f172a';
+                    const y = v >= 0 ? bar.y - 6 : bar.y + 14;
+                    ctx.fillText(formatFund(v, mt.fmt), bar.x, y);
+                }
+            });
+            ctx.restore();
+        }
+    };
+
     fundCompareChartInstance = new Chart(canvas.getContext('2d'), {
         type: 'bar',
         data: {
@@ -1655,16 +1686,23 @@ function renderFundCompare() {
                 borderRadius: 5
             }]
         },
+        plugins: [valueLabels],
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            layout: { padding: { top: 18 } },
             plugins: {
                 legend: { display: false },
+                title: { display: true, text: `${mt.label} by Stock`, color: '#0f172a', font: { size: 14, weight: '700' } },
                 tooltip: { callbacks: { label: c => `${mt.label}: ${formatFund(c.raw === undefined ? null : c.raw, mt.fmt)}` } }
             },
             scales: {
                 x: { grid: { display: false }, ticks: { color: '#475569', font: { weight: '600' } } },
-                y: { grid: { color: '#f1f5f9' }, ticks: { color: '#64748b' } }
+                y: {
+                    grid: { color: '#f1f5f9' },
+                    ticks: { color: '#64748b' },
+                    title: { display: true, text: unitLabel, color: '#475569', font: { weight: '600' } }
+                }
             }
         }
     });
