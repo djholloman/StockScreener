@@ -3,6 +3,8 @@ let stockPriceChartInstance = null;
 let dailyReturnsChartInstance = null;
 let dividendYieldChartInstance = null;
 let fundCompareChartInstance = null;
+let candleChart = null, candleSeries = null, candleVolSeries = null, candleSmaSeries = {};
+let candleTicker = null, candleRange = '1Y', candleViewKey = '', candleBars = [];
 
 // Active dynamic state
 let watchlist = JSON.parse(localStorage.getItem('custom_watchlist_v4')) || [...DEFAULT_COMPANIES];
@@ -964,6 +966,7 @@ function refreshAllUI() {
     renderSummaryTable();
     renderDividendSection();
     renderFundamentals();
+    renderCandlestickSection();
     renderNews(document.getElementById('newsFilter').value || 'ALL');
 }
 
@@ -1754,4 +1757,169 @@ function renderSentimentSummary(articles, filterTicker) {
             <span class="sentiment-badge neg">${count('neg')} negative</span>
         </div>
         <div class="sentiment-note">Scores run from -1 (very negative) to +1 (very positive). Rule-based keyword analysis of each headline and summary; it reads wording, not context, so treat it as a quick signal.</div>`;
+}
+
+
+/* ============================================================
+   INTERACTIVE CANDLESTICK CHART (TradingView Lightweight Charts)
+   ============================================================ */
+const CANDLE_RANGES = {
+    '1M': { bars: 22, size: 252 }, '3M': { bars: 66, size: 252 }, '6M': { bars: 126, size: 252 },
+    '1Y': { bars: 252, size: 252 }, '5Y': { bars: 1260, size: 1260 }, 'ALL': { bars: Infinity, size: 2520 }
+};
+const CANDLE_SMAS = [
+    { period: 20, color: '#f59e0b', toggle: 'candleSma20Toggle' },
+    { period: 50, color: '#2563eb', toggle: 'candleSma50Toggle' },
+    { period: 200, color: '#7c3aed', toggle: 'candleSma200Toggle' }
+];
+
+function computeSMA(bars, period) {
+    const out = [];
+    let sum = 0;
+    for (let i = 0; i < bars.length; i++) {
+        sum += bars[i].close;
+        if (i >= period) sum -= bars[i - period].close;
+        if (i >= period - 1) out.push({ time: bars[i].time, value: Number((sum / period).toFixed(2)) });
+    }
+    return out;
+}
+
+function initCandlestickChart() {
+    const el = document.getElementById('candleChart');
+    if (candleChart || !el) return Boolean(candleChart);
+    if (typeof LightweightCharts === 'undefined') {
+        el.innerHTML = '<div class="candle-fallback">The candlestick library could not be loaded. Check your internet connection or ad blocker and reload the page.</div>';
+        return false;
+    }
+    candleChart = LightweightCharts.createChart(el, {
+        autoSize: true,
+        layout: { background: { color: '#ffffff' }, textColor: '#475569' },
+        grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+        rightPriceScale: { borderColor: '#e2e8f0' },
+        timeScale: { borderColor: '#e2e8f0', rightOffset: 4 }
+    });
+    candleSeries = candleChart.addCandlestickSeries({
+        upColor: '#16a34a', downColor: '#dc2626',
+        borderUpColor: '#16a34a', borderDownColor: '#dc2626',
+        wickUpColor: '#16a34a', wickDownColor: '#dc2626'
+    });
+    candleVolSeries = candleChart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false });
+    candleChart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+    CANDLE_SMAS.forEach(m => {
+        candleSmaSeries[m.period] = candleChart.addLineSeries({ color: m.color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    });
+
+    candleChart.subscribeCrosshairMove(param => {
+        const hit = param && param.time ? param.seriesData.get(candleSeries) : null;
+        if (hit) {
+            const vol = param.seriesData.get(candleVolSeries);
+            updateCandleLegend({ ...hit, time: param.time, volume: vol ? vol.value : null });
+        } else if (candleBars.length) {
+            updateCandleLegend(candleBars[candleBars.length - 1]);
+        }
+    });
+
+    document.getElementById('candleTickerSelect').addEventListener('change', e => { candleTicker = e.target.value; renderCandlestickSection(); });
+    document.getElementById('candleRangeSelect').addEventListener('change', async e => {
+        candleRange = e.target.value;
+        await ensureCandleHistoryDepth();
+        renderCandlestickSection();
+    });
+    ['candleVolToggle', ...CANDLE_SMAS.map(m => m.toggle)].forEach(id =>
+        document.getElementById(id).addEventListener('change', applyCandleToggles));
+    document.getElementById('candleResetBtn').addEventListener('click', () => { candleViewKey = ''; renderCandlestickSection(); });
+    return true;
+}
+
+async function ensureCandleHistoryDepth() {
+    const twelveKey = document.getElementById('twelveDataKey').value.trim();
+    const rec = historyStore[candleTicker];
+    const need = CANDLE_RANGES[candleRange].size;
+    if (twelveKey && rec && rec.isReal && (rec.maxOutputsize || 0) < need) {
+        setBanner(`Fetching more daily history for <strong>${candleTicker}</strong>…`);
+        await fetchTwelveDataHistoryForSymbol(candleTicker, twelveKey, need);
+        setBanner(`Loaded extended history for <strong>${candleTicker}</strong>.`, 'success');
+    }
+}
+
+function applyCandleToggles() {
+    if (!candleChart) return;
+    const showVol = document.getElementById('candleVolToggle').checked && candleBars.some(b => b.volume > 0);
+    candleVolSeries.applyOptions({ visible: showVol });
+    candleSeries.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: showVol ? 0.22 : 0.06 } });
+    CANDLE_SMAS.forEach(m => candleSmaSeries[m.period].applyOptions({ visible: document.getElementById(m.toggle).checked }));
+}
+
+function updateCandleLegend(bar) {
+    const lg = document.getElementById('candleLegend');
+    if (!bar) { lg.innerHTML = ''; return; }
+    const chg = bar.close - bar.open;
+    const pct = bar.open ? (chg / bar.open) * 100 : 0;
+    const cls = chg >= 0 ? 'up' : 'down';
+    const t = typeof bar.time === 'object' ? `${bar.time.year}-${String(bar.time.month).padStart(2, '0')}-${String(bar.time.day).padStart(2, '0')}` : bar.time;
+    const f = v => Number(v).toFixed(2);
+    lg.innerHTML = `<span class="lg-sym">${candleTicker}</span><span class="lg-item">${t}</span>
+        <span class="lg-item">O <b>${f(bar.open)}</b></span><span class="lg-item">H <b>${f(bar.high)}</b></span>
+        <span class="lg-item">L <b>${f(bar.low)}</b></span><span class="lg-item">C <b>${f(bar.close)}</b></span>
+        <span class="${cls}">${chg >= 0 ? '+' : ''}${f(chg)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)</span>
+        ${bar.volume ? `<span class="lg-item">Vol <b>${Number(bar.volume).toLocaleString()}</b></span>` : ''}`;
+}
+
+function renderCandlestickSection() {
+    if (!initCandlestickChart()) return;
+    const sel = document.getElementById('candleTickerSelect');
+    if (!watchlist.some(w => w.symbol === candleTicker)) candleTicker = selectedTicker || watchlist[0].symbol;
+    sel.innerHTML = watchlist.map(w => `<option value="${w.symbol}">${w.symbol}</option>`).join('');
+    sel.value = candleTicker;
+
+    const rec = historyStore[candleTicker] || buildPlaceholderSeriesForSymbol(candleTicker);
+    const seen = new Set();
+    candleBars = (rec.ohlcv || [])
+        .filter(r => r.date && [r.open, r.high, r.low, r.close].every(Number.isFinite) && !seen.has(r.date) && seen.add(r.date))
+        .map(r => ({ time: r.date, open: r.open, high: r.high, low: r.low, close: r.close, volume: r.volume || 0 }))
+        .sort((a, b) => (a.time < b.time ? -1 : 1));
+
+    candleSeries.setData(candleBars.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
+    candleVolSeries.setData(candleBars.map(b => ({ time: b.time, value: b.volume, color: b.close >= b.open ? 'rgba(22,163,74,0.4)' : 'rgba(220,38,38,0.4)' })));
+    CANDLE_SMAS.forEach(m => candleSmaSeries[m.period].setData(computeSMA(candleBars, m.period)));
+    applyCandleToggles();
+
+    // Only reset zoom when the stock, range, or amount of data changes (keeps the user's pan/zoom otherwise)
+    const key = `${candleTicker}|${candleRange}|${candleBars.length}`;
+    if (key !== candleViewKey) {
+        candleViewKey = key;
+        const n = candleBars.length;
+        const want = CANDLE_RANGES[candleRange].bars;
+        if (!Number.isFinite(want) || want >= n) candleChart.timeScale().fitContent();
+        else candleChart.timeScale().setVisibleLogicalRange({ from: n - want, to: n + 3 });
+    }
+
+    const badge = document.getElementById('candleSourceBadge');
+    badge.textContent = rec.isReal ? `${rec.sourceLabel} • ${candleBars.length} daily bars` : 'Simulated Placeholder • Connect Twelve Data Key for Real OHLC';
+    badge.className = rec.isReal ? 'badge live' : 'badge warning';
+
+    updateCandleLegend(candleBars[candleBars.length - 1]);
+    renderCandleStats();
+}
+
+function renderCandleStats() {
+    const box = document.getElementById('candleStats');
+    const want = CANDLE_RANGES[candleRange].bars;
+    const win = Number.isFinite(want) ? candleBars.slice(-want) : candleBars;
+    if (!win.length) { box.innerHTML = ''; return; }
+    const first = win[0], last = win[win.length - 1];
+    const hi = Math.max(...win.map(b => b.high)), lo = Math.min(...win.map(b => b.low));
+    const chg = ((last.close - first.open) / first.open) * 100;
+    const up = win.filter(b => b.close >= b.open).length;
+    const avgRange = win.reduce((t, b) => t + (b.high - b.low) / b.close * 100, 0) / win.length;
+    const stat = (label, value, cls = '') => `<div class="candle-stat"><div class="cs-label">${label}</div><div class="cs-value ${cls}">${value}</div></div>`;
+    box.innerHTML = [
+        stat('Last Close', `$${last.close.toFixed(2)}`),
+        stat('Period Change', `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`, chg >= 0 ? 'up' : 'down'),
+        stat('Period High', `$${hi.toFixed(2)}`),
+        stat('Period Low', `$${lo.toFixed(2)}`),
+        stat('Green / Red Days', `${up} / ${win.length - up}`),
+        stat('Avg Daily Range', `${avgRange.toFixed(2)}%`)
+    ].join('');
 }

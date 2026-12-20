@@ -18,6 +18,7 @@ Static web application for **GitHub Pages** featuring independent timeframe drop
 - **Independent Timeframe Dropdowns on Price & Returns**: Daily Close Price and Daily Returns across the same timeframes with Chart.js.
 - **Dividends & Yield Overview**: KPI cards, yield comparison chart, Dividend Income Estimator, and payout schedule table.
 - **Fundamentals Explorer**: Tabs for Valuation, Profitability, Financial Health, Cash Flow, and Growth. Per-stock metric cards, a watchlist comparison chart, and a comparison table. Uses Finnhub's `/stock/metric` data (Finnhub key required).
+- **Interactive Candlestick Chart**: Zoomable, pannable OHLC candles (TradingView Lightweight Charts) with a hover legend, volume bars, SMA 20/50/200 overlays, range selector, and period statistics. Real candles need a Twelve Data key; otherwise it shows simulated placeholder candles.
 - **Company News**: Per-ticker and watchlist news via Finnhub.
 
 ## Get Free API Keys

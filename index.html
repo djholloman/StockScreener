@@ -6,6 +6,7 @@
     <title>Market & Tech Stock Dashboard</title>
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 </head>
 <body>
     <header>
@@ -288,10 +289,46 @@
             </div>
         </section>
 
-        <!-- Section 6: Company News Feed -->
+        <!-- Section 6: Interactive Candlestick Chart -->
+        <section class="dashboard-section" id="candleSection">
+            <div class="section-header">
+                <div class="title-with-badge">
+                    <h2>6. Interactive Candlestick Chart</h2>
+                    <span class="badge warning" id="candleSourceBadge">Simulated Placeholder</span>
+                </div>
+                <div class="controls">
+                    <label for="candleTickerSelect">Stock:</label>
+                    <select id="candleTickerSelect" class="range-select"></select>
+                    <label for="candleRangeSelect">Range:</label>
+                    <select id="candleRangeSelect" class="range-select">
+                        <option value="1M">1 Month</option>
+                        <option value="3M">3 Months</option>
+                        <option value="6M">6 Months</option>
+                        <option value="1Y" selected>1 Year</option>
+                        <option value="5Y">5 Years</option>
+                        <option value="ALL">All Available</option>
+                    </select>
+                </div>
+            </div>
+            <div class="candle-toolbar">
+                <label class="candle-toggle"><input type="checkbox" id="candleVolToggle" checked> Volume</label>
+                <label class="candle-toggle"><span class="swatch" style="background:#f59e0b"></span><input type="checkbox" id="candleSma20Toggle" checked> SMA 20</label>
+                <label class="candle-toggle"><span class="swatch" style="background:#2563eb"></span><input type="checkbox" id="candleSma50Toggle"> SMA 50</label>
+                <label class="candle-toggle"><span class="swatch" style="background:#7c3aed"></span><input type="checkbox" id="candleSma200Toggle"> SMA 200</label>
+                <button type="button" class="btn secondary" id="candleResetBtn">Reset View</button>
+                <span class="table-note">Scroll to zoom • drag to pan • hover for details</span>
+            </div>
+            <div class="candle-wrap">
+                <div class="candle-legend" id="candleLegend"></div>
+                <div id="candleChart" class="candle-chart"></div>
+            </div>
+            <div class="candle-stats" id="candleStats"></div>
+        </section>
+
+        <!-- Section 7: Company News Feed -->
         <section class="dashboard-section">
             <div class="section-header">
-                <h2>6. Latest Company News</h2>
+                <h2>7. Latest Company News</h2>
                 <div class="controls">
                     <label for="newsFilter">Filter by Ticker:</label>
                     <select id="newsFilter">

@@ -845,3 +845,25 @@ footer {
 .sentiment-meter { position: relative; flex: 1; min-width: 60px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #ef4444, #cbd5e1 50%, #22c55e); }
 .sentiment-marker { position: absolute; top: -3px; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; background: var(--text-primary); }
 .sentiment-drivers { margin-top: 6px; font-size: 0.72rem; color: var(--text-secondary); }
+
+
+/* Candlestick chart */
+.candle-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 8px 0 12px; }
+.candle-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 0.88rem; font-weight: 600; color: var(--text-secondary); cursor: pointer; }
+.candle-toggle .swatch { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+.candle-wrap { position: relative; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+.candle-chart { width: 100%; height: 460px; }
+.candle-legend { position: absolute; top: 8px; left: 12px; z-index: 5; pointer-events: none; font-size: 0.82rem; color: var(--text-primary); background: rgba(255, 255, 255, 0.85); padding: 6px 10px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.candle-legend .lg-sym { font-weight: 700; margin-right: 8px; }
+.candle-legend .lg-item { margin-right: 10px; color: var(--text-secondary); }
+.candle-legend .lg-item b { color: var(--text-primary); font-weight: 600; }
+.candle-legend .up { color: var(--green); font-weight: 700; }
+.candle-legend .down { color: var(--red); font-weight: 700; }
+.candle-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
+.candle-stat { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 10px 14px; box-shadow: var(--shadow); }
+.candle-stat .cs-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-secondary); font-weight: 600; }
+.candle-stat .cs-value { font-size: 1.1rem; font-weight: 700; margin-top: 2px; }
+.candle-stat .cs-value.up { color: var(--green); }
+.candle-stat .cs-value.down { color: var(--red); }
+.candle-fallback { padding: 40px 20px; text-align: center; color: var(--text-secondary); }
+@media (max-width: 640px) { .candle-chart { height: 360px; } }
