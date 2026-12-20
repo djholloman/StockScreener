@@ -67,14 +67,15 @@
                 <input id="pfCost" type="number" min="0" step="any" placeholder="Cost / share ($)" style="width:130px">
                 <button id="pfAdd" class="btn primary" type="button">Add Lot</button>
                 <button id="pfExport" class="btn secondary" type="button">Export CSV</button>
-                <label class="btn secondary">Import CSV<input type="file" id="pfImport" accept=".csv,text/csv" hidden></label>
+                <label class="btn secondary">Import CSV<input type="file" id="pfImport" accept=".csv,text/csv,.txt" hidden></label>
+                <label class="candle-toggle"><input type="checkbox" id="pfReplace" checked> Replace existing holdings on import</label>
             </div>
             <div class="candle-stats" id="pfKpis"></div>
             <div class="ex-two">
                 <div class="chart-container" style="height:300px"><canvas id="pfChart"></canvas></div>
                 <div class="ex-table-wrap"><table id="pfTable"></table></div>
             </div>
-            <p class="table-note" id="pfNote">Holdings are saved only in this browser. Adding a lot for a ticker you already hold averages the cost. CSV format: ticker,shares,cost.</p>`);
+            <p class="table-note" id="pfNote">Holdings are saved only in this browser. Adding a lot for a ticker you already hold averages the cost. Import works with Schwab, Fidelity-style position exports, or a simple ticker,shares,cost file.</p>`);
 
         $('pfAdd').onclick = async () => {
             const sym = cleanSym($('pfTicker').value), sh = Number($('pfShares').value), cost = Number($('pfCost').value);
@@ -86,21 +87,71 @@
         };
         $('pfExport').onclick = () => downloadCSV('portfolio.csv', [['ticker', 'shares', 'cost'], ...holdings.map(h => [h.symbol, h.shares, h.cost])]);
         $('pfImport').onchange = async e => {
-            const f = e.target.files[0]; if (!f) return;
-            const lines = (await f.text()).split(/\r?\n/).map(l => l.split(',').map(x => x.replace(/"/g, '').trim()));
-            let n = 0;
-            for (const [t, sh, c] of lines) {
-                const sym = cleanSym(t), s = Number(sh), co = Number(c);
-                if (sym && s > 0 && co >= 0) { addLot(sym, s, co); n++; }
-            }
+            const f = e.target.files[0]; e.target.value = '';   // reset so the same file can be re-selected
+            if (!f) return;
+            let result;
+            try { result = parseHoldingsCSV(await f.text()); } catch (err) { result = { lots: [], notes: ['Could not read that file.'] }; }
+            if (!result.lots.length) { $('pfNote').textContent = 'No holdings imported. ' + result.notes.join(' '); return; }
+            if ($('pfReplace').checked) holdings = [];
+            result.lots.forEach(l => addLot(l.symbol, l.shares, l.cost));
             for (const h of holdings) await ensureOnWatchlist(h.symbol);
-            $('pfNote').textContent = `Imported ${n} lot(s).`;
+            $('pfNote').textContent = `Imported ${result.lots.length} position(s)${$('pfReplace').checked ? ', replacing your previous holdings' : ''}. ` + result.notes.join(' ');
             renderPortfolio();
         };
         $('pfTable').addEventListener('click', e => {
             const b = e.target.closest('[data-rm]'); if (!b) return;
             holdings = holdings.filter(h => h.symbol !== b.dataset.rm); saveHoldings(); renderPortfolio();
         });
+    }
+    // Minimal RFC-4180 CSV parser (handles quoted fields containing commas)
+    function parseCSV(text) {
+        const rows = []; let row = [], cell = '', q = false;
+        text = text.replace(/^\uFEFF/, '');
+        for (let i = 0; i < text.length; i++) {
+            const c = text[i];
+            if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+            else if (c === '"') q = true;
+            else if (c === ',') { row.push(cell); cell = ''; }
+            else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+            else cell += c;
+        }
+        if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+        return rows.filter(r => r.some(x => x.trim() !== ''));
+    }
+    function parseMoney(v) {
+        if (v === null || v === undefined) return NaN;
+        let t = String(v).trim(); if (!t || /^(--|n\/a|na|-)$/i.test(t)) return NaN;
+        const neg = /^\(.*\)$/.test(t) || t.startsWith('-');
+        const n = Number(t.replace(/[$,%()\s-]/g, ''));
+        return Number.isFinite(n) ? (neg ? -n : n) : NaN;
+    }
+    // Reads Schwab / Fidelity-style position exports (title lines above the header are skipped)
+    // and our own ticker,shares,cost files.
+    function parseHoldingsCSV(text) {
+        const rows = parseCSV(text), notes = [], lots = [];
+        const hi = rows.findIndex(r => { const l = r.map(x => x.trim().toLowerCase());
+            return l.some(x => x === 'symbol' || x === 'ticker') && l.some(x => x === 'quantity' || x === 'shares' || x === 'qty'); });
+        if (hi < 0) return { lots, notes: ['Could not find a header row with Symbol and Quantity columns. Make sure you exported the Positions (holdings) file, not transaction history.'] };
+        const head = rows[hi].map(x => x.trim().toLowerCase());
+        const col = fn => head.findIndex(fn);
+        const iSym = col(x => x === 'symbol' || x === 'ticker'), iQty = col(x => x === 'quantity' || x === 'shares' || x === 'qty');
+        const iPrice = col(x => x === 'price' || x === 'last price'), iType = col(x => x === 'security type' || x === 'asset type');
+        let iCost = col(x => x === 'cost basis' || x === 'cost basis total' || x === 'total cost basis'), costIsTotal = true;
+        if (iCost < 0) { iCost = col(x => x === 'cost' || x === 'cost per share' || x === 'average cost basis' || x === 'avg cost' || x === 'average cost'); costIsTotal = false; }
+        const noCost = [], skipped = [];
+        rows.slice(hi + 1).forEach(r => {
+            const raw = (r[iSym] || '').trim(); if (!raw) return;
+            if (/^(cash|account total|total|pending|--)/i.test(raw) || /\s/.test(raw) || /cash/i.test(r[iType] || '')) { if (!/^account total|^total/i.test(raw)) skipped.push(raw); return; }
+            const sym = cleanSym(raw.replace('/', '.')), qty = parseMoney(r[iQty]);
+            if (!sym || !(qty > 0)) { skipped.push(raw); return; }
+            let cost = iCost >= 0 ? parseMoney(r[iCost]) : NaN;
+            if (Number.isFinite(cost) && costIsTotal) cost = cost / qty;
+            if (!Number.isFinite(cost) || cost < 0) { const px = iPrice >= 0 ? parseMoney(r[iPrice]) : NaN; cost = Number.isFinite(px) ? px : 0; noCost.push(sym); }
+            lots.push({ symbol: sym, shares: qty, cost: Number(cost.toFixed(4)) });
+        });
+        if (noCost.length) notes.push(`No cost basis in the file for ${noCost.join(', ')}; used the current price, so gain/loss shows 0% for those until you edit them.`);
+        if (skipped.length) notes.push(`Skipped ${skipped.length} row(s) (cash, options, or unsupported): ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? '…' : ''}.`);
+        return { lots, notes };
     }
     function addLot(sym, shares, cost) {
         const h = holdings.find(x => x.symbol === sym);
