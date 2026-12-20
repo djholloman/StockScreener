@@ -826,3 +826,22 @@ footer {
 .fund-kpi .fund-hint { display: inline-block; font-size: 0.7rem; font-weight: 600; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: var(--border-color); color: var(--text-secondary); }
 .fund-compare-header { margin-top: 8px; }
 .fund-empty { grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--text-secondary); background: var(--card-bg); border: 1px dashed var(--border-color); border-radius: 10px; }
+
+
+/* News sentiment */
+.sentiment-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 12px 16px; margin-bottom: 14px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; box-shadow: var(--shadow); }
+.sentiment-summary:empty { display: none; }
+.sentiment-overall, .sentiment-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sentiment-scope { font-weight: 600; color: var(--text-primary); }
+.sentiment-note { flex-basis: 100%; font-size: 0.75rem; color: var(--text-secondary); }
+.sentiment-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.sentiment-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+.sentiment-badge.pos2 { background: #bbf7d0; color: #166534; }
+.sentiment-badge.pos { background: var(--green-bg); color: var(--green); }
+.sentiment-badge.neu { background: #e2e8f0; color: #475569; }
+.sentiment-badge.neg { background: var(--red-bg); color: var(--red); }
+.sentiment-badge.neg2 { background: #fecaca; color: #991b1b; }
+.sentiment-score { font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.sentiment-meter { position: relative; flex: 1; min-width: 60px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #ef4444, #cbd5e1 50%, #22c55e); }
+.sentiment-marker { position: absolute; top: -3px; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; background: var(--text-primary); }
+.sentiment-drivers { margin-top: 6px; font-size: 0.72rem; color: var(--text-secondary); }

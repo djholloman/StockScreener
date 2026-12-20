@@ -1518,12 +1518,19 @@ function renderNews(filterTicker = 'ALL') {
         ? newsStore.filter(n => activeSymbols.has(n.company_ticker))
         : newsStore.filter(n => n.company_ticker === filterTicker);
 
+    renderSentimentSummary(filtered, filterTicker);
+
     if (filtered.length === 0) {
         grid.innerHTML = `<div class="card"><p style="color:#64748b;">No cached news articles for <strong>${filterTicker}</strong> yet. Enter your Finnhub API key and click <strong>Sync All Watchlist Stocks</strong> to fetch live articles.</p></div>`;
         return;
     }
 
     filtered.forEach(article => {
+        const sent = analyzeArticleSentiment(article);
+        const drivers = sent.drivers.length
+            ? sent.drivers.map(d => `${d.term} (${d.weight > 0 ? '+' : ''}${d.weight})`).join(', ')
+            : 'no strong sentiment words found';
+        const pos = Math.round((sent.score + 1) * 50);
         const card = document.createElement('article');
         card.className = 'news-card';
         card.innerHTML = `
@@ -1536,6 +1543,12 @@ function renderNews(filterTicker = 'ALL') {
                     <a href="${article.link}" target="_blank" rel="noopener noreferrer">${article.title}</a>
                 </h3>
                 <p class="news-summary">${article.summary}</p>
+                <div class="sentiment-row" title="Key words: ${drivers.replace(/"/g, '&quot;')}">
+                    <span class="sentiment-badge ${sent.tone}">${sent.label}</span>
+                    <span class="sentiment-score">${sent.score > 0 ? '+' : ''}${sent.score.toFixed(2)}</span>
+                    <div class="sentiment-meter" aria-hidden="true"><span class="sentiment-marker" style="left:${pos}%"></span></div>
+                </div>
+                <div class="sentiment-drivers">Drivers: ${drivers}</div>
             </div>
             <div class="news-footer">
                 Published: ${article.published_at_cdt}
@@ -1717,4 +1730,28 @@ function renderFundTable() {
         return `<tr><td><strong>${w.symbol}</strong></td>${cells}</tr>`;
     }).join('');
     table.innerHTML = `${head}<tbody>${body}</tbody>`;
+}
+
+
+function renderSentimentSummary(articles, filterTicker) {
+    const box = document.getElementById('sentimentSummary');
+    if (!box) return;
+    if (!articles.length) { box.innerHTML = ''; return; }
+    const results = articles.map(a => analyzeArticleSentiment(a));
+    const avg = results.reduce((t, r) => t + r.score, 0) / results.length;
+    const count = tone => results.filter(r => r.tone === tone || (tone === 'pos' && r.tone === 'pos2') || (tone === 'neg' && r.tone === 'neg2')).length;
+    const overall = avg >= 0.15 ? ['Positive', 'pos'] : avg <= -0.15 ? ['Negative', 'neg'] : ['Neutral', 'neu'];
+    const scope = filterTicker === 'ALL' ? 'All watchlist news' : `${filterTicker} news`;
+    box.innerHTML = `
+        <div class="sentiment-overall">
+            <span class="sentiment-scope">${scope} (${results.length} articles)</span>
+            <span class="sentiment-badge ${overall[1]}">${overall[0]}</span>
+            <span class="sentiment-score">avg ${avg > 0 ? '+' : ''}${avg.toFixed(2)}</span>
+        </div>
+        <div class="sentiment-counts">
+            <span class="sentiment-badge pos">${count('pos')} positive</span>
+            <span class="sentiment-badge neu">${count('neu')} neutral</span>
+            <span class="sentiment-badge neg">${count('neg')} negative</span>
+        </div>
+        <div class="sentiment-note">Scores run from -1 (very negative) to +1 (very positive). Rule-based keyword analysis of each headline and summary; it reads wording, not context, so treat it as a quick signal.</div>`;
 }

@@ -472,3 +472,116 @@ const FUNDAMENTAL_CATEGORIES = {
         ]
     }
 };
+
+
+/* ============================================================
+   NEWS SENTIMENT (rule-based, runs entirely in the browser)
+   Finance-tuned lexicon with phrase matching, negation, and
+   intensifiers. Weights run roughly -3 (very negative) to +3.
+   ============================================================ */
+const SENTIMENT_PHRASES = {
+    'beats estimates': 2.5, 'beat estimates': 2.5, 'beats expectations': 2.5, 'tops estimates': 2.5,
+    'raises guidance': 2.5, 'raised guidance': 2.5, 'raises forecast': 2.2, 'price target raised': 2.2,
+    'raises price target': 2.2, 'record high': 2.5, 'all-time high': 2.5, 'record revenue': 2.5,
+    'record earnings': 2.5, 'strong demand': 2.0, 'market share gains': 2.0, 'stock buyback': 1.5,
+    'share repurchase': 1.5, 'dividend increase': 1.8, 'raises dividend': 1.8, 'upgraded to buy': 2.5,
+    'misses estimates': -2.5, 'missed estimates': -2.5, 'misses expectations': -2.5, 'falls short': -2.0,
+    'cuts guidance': -2.5, 'lowers guidance': -2.5, 'lowered guidance': -2.5, 'cuts forecast': -2.2,
+    'price target cut': -2.2, 'cuts price target': -2.2, 'lowers price target': -2.2, 'sell-off': -2.2,
+    'selloff': -2.2, 'big problem': -2.2, 'weak demand': -2.0, 'job cuts': -2.0, 'cuts jobs': -2.0,
+    'dividend cut': -2.5, 'cuts dividend': -2.5, 'downgraded to sell': -2.5, 'class action': -2.2,
+    'under investigation': -2.2, 'investigations ramp up': -2.2, 'supply chain issues': -1.5, 'going concern': -3.0
+};
+
+const SENTIMENT_WORDS = {
+    // positive
+    surge: 2.5, surges: 2.5, surged: 2.5, soar: 2.5, soars: 2.5, soared: 2.5, rally: 2.0, rallies: 2.0, rallied: 2.0,
+    jump: 2.0, jumps: 2.0, jumped: 2.0, gain: 1.5, gains: 1.5, gained: 1.5, rise: 1.2, rises: 1.2, rose: 1.2,
+    climb: 1.3, climbs: 1.3, climbed: 1.3, boom: 2.2, booming: 2.2, strong: 1.8, stronger: 1.8, strength: 1.5,
+    robust: 1.8, solid: 1.4, growth: 1.3, growing: 1.3, grows: 1.3, grew: 1.3, expand: 1.2, expands: 1.2,
+    expansion: 1.2, profit: 1.3, profits: 1.3, profitable: 1.6, outperform: 2.2, outperforms: 2.2,
+    outperformed: 2.2, outperforming: 2.2, upgrade: 2.0, upgrades: 2.0, upgraded: 2.0, bullish: 2.3,
+    optimistic: 1.8, optimism: 1.8, beat: 1.8, beats: 1.8, exceed: 1.8, exceeds: 1.8, exceeded: 1.8,
+    record: 1.5, breakthrough: 2.2, innovative: 1.5, innovation: 1.3, win: 1.6, wins: 1.6, won: 1.6,
+    winner: 1.8, leading: 1.2, leader: 1.3, dominant: 1.5, dominate: 1.5, demand: 0.8, opportunity: 1.3,
+    opportunities: 1.3, momentum: 1.4, upside: 1.6, recover: 1.5, recovery: 1.5, rebound: 1.8, rebounds: 1.8,
+    improve: 1.4, improves: 1.4, improved: 1.4, improvement: 1.4, resilient: 1.6, attractive: 1.4,
+    undervalued: 1.6, buy: 1.2, overweight: 1.3, accelerate: 1.5, accelerating: 1.5, boost: 1.7, boosts: 1.7,
+    boosted: 1.7, launch: 0.8, launches: 0.8, partnership: 1.0, deal: 0.6, approval: 1.4, approved: 1.4,
+    // negative
+    plunge: -2.8, plunges: -2.8, plunged: -2.8, plummet: -2.8, plummets: -2.8, tumble: -2.3, tumbles: -2.3,
+    tumbled: -2.3, crash: -3.0, crashes: -3.0, crashed: -3.0, slump: -2.2, slumps: -2.2, slumped: -2.2,
+    drop: -1.6, drops: -1.6, dropped: -1.6, fall: -1.4, falls: -1.4, fell: -1.4, decline: -1.6, declines: -1.6,
+    declined: -1.6, declining: -1.6, slide: -1.5, slides: -1.5, slid: -1.5, sink: -1.8, sinks: -1.8, sank: -1.8,
+    lose: -1.4, loses: -1.4, lost: -1.4, loss: -1.8, losses: -1.8, weak: -1.8, weaker: -1.8, weakness: -1.6,
+    slow: -1.2, slowing: -1.4, slowdown: -1.8, struggle: -1.8, struggles: -1.8, struggling: -1.8,
+    miss: -1.8, misses: -1.8, missed: -1.8, downgrade: -2.2, downgrades: -2.2, downgraded: -2.2,
+    bearish: -2.3, pessimistic: -1.8, concern: -1.3, concerns: -1.3, worry: -1.4, worries: -1.4, worried: -1.4,
+    fear: -1.6, fears: -1.6, risk: -1.0, risks: -1.0, risky: -1.4, threat: -1.6, threatens: -1.6,
+    warning: -1.7, warns: -1.7, warned: -1.7, lawsuit: -2.0, sued: -2.0, sues: -2.0, probe: -1.8,
+    investigation: -1.5, investigations: -1.5, fraud: -3.0, scandal: -2.8, recall: -2.0, fine: -1.2,
+    fined: -1.8, penalty: -1.6, ban: -1.6, banned: -1.6, tariff: -1.3, tariffs: -1.3, sanctions: -1.6,
+    layoffs: -2.0, layoff: -2.0, bankruptcy: -3.0, bankrupt: -3.0, default: -2.2, debt: -0.6,
+    overvalued: -1.6, bubble: -1.8, volatile: -1.0, volatility: -0.9, uncertainty: -1.3, uncertain: -1.3,
+    headwind: -1.5, headwinds: -1.5, disappoint: -2.0, disappoints: -2.0, disappointing: -2.0,
+    disappointed: -2.0, trouble: -1.8, crisis: -2.4, shortage: -1.5, delay: -1.3, delays: -1.3, delayed: -1.3,
+    cut: -1.2, cuts: -1.2, sell: -1.0, underweight: -1.3, underperform: -2.0, underperforms: -2.0,
+    problem: -1.5, problems: -1.5, outage: -1.6, breach: -2.2, hack: -2.0
+};
+
+const SENTIMENT_NEGATORS = new Set(['not', 'no', 'never', 'without', "isn't", "wasn't", "aren't", "doesn't", "didn't", "won't", "can't", 'neither', 'nor', 'fails', 'failed', 'unlikely']);
+const SENTIMENT_CONTRASTS = new Set(['but', 'despite', 'however', 'although', 'though', 'while', 'yet']);
+const SENTIMENT_BOOSTERS = { very: 1.4, extremely: 1.6, sharply: 1.5, significantly: 1.4, substantially: 1.4, massive: 1.5, huge: 1.4, major: 1.3, big: 1.2, strongly: 1.4, dramatically: 1.5 };
+const SENTIMENT_DAMPENERS = { slightly: 0.6, modestly: 0.7, marginally: 0.6, somewhat: 0.7, little: 0.6, small: 0.8, mild: 0.7 };
+
+function scoreTextSentiment(text) {
+    if (!text) return { raw: 0, hits: [] };
+    let lower = ' ' + String(text).toLowerCase().replace(/[“”]/g, '"').replace(/[’]/g, "'") + ' ';
+    let raw = 0;
+    const hits = [];
+
+    // 1. multi-word phrases first, then remove them so words aren't double counted
+    Object.keys(SENTIMENT_PHRASES).forEach(phrase => {
+        if (lower.includes(' ' + phrase + ' ') || lower.includes(' ' + phrase + ',') || lower.includes(' ' + phrase + '.')) {
+            raw += SENTIMENT_PHRASES[phrase];
+            hits.push({ term: phrase, weight: SENTIMENT_PHRASES[phrase] });
+            lower = lower.split(phrase).join(' ');
+        }
+    });
+
+    // 2. single words with negation / intensity handling
+    const tokens = lower.match(/[a-z][a-z'-]*/g) || [];
+    tokens.forEach((tok, i) => {
+        let w = SENTIMENT_WORDS[tok];
+        if (w === undefined) return;
+        for (let k = 1; k <= 3 && i - k >= 0; k++) {
+            const prev = tokens[i - k];
+            if (SENTIMENT_CONTRASTS.has(prev)) break;   // negation doesn't carry across "but/despite"
+            if (SENTIMENT_NEGATORS.has(prev)) { w *= -0.75; break; }
+        }
+        const prev1 = tokens[i - 1];
+        if (SENTIMENT_BOOSTERS[prev1]) w *= SENTIMENT_BOOSTERS[prev1];
+        else if (SENTIMENT_DAMPENERS[prev1]) w *= SENTIMENT_DAMPENERS[prev1];
+        raw += w;
+        hits.push({ term: tok, weight: Number(w.toFixed(2)) });
+    });
+    return { raw, hits };
+}
+
+// Headline counts double; the summary adds supporting context.
+function analyzeArticleSentiment(article) {
+    const title = scoreTextSentiment(article.title);
+    const hasRealSummary = article.summary && !/^click headline/i.test(article.summary);
+    const summary = hasRealSummary ? scoreTextSentiment(article.summary) : { raw: 0, hits: [] };
+    const raw = title.raw * 2 + summary.raw;
+    const score = raw / Math.sqrt(raw * raw + 15);          // squashes to -1 .. +1
+    let label, tone;
+    if (score >= 0.5) { label = 'Very Positive'; tone = 'pos2'; }
+    else if (score >= 0.15) { label = 'Positive'; tone = 'pos'; }
+    else if (score <= -0.5) { label = 'Very Negative'; tone = 'neg2'; }
+    else if (score <= -0.15) { label = 'Negative'; tone = 'neg'; }
+    else { label = 'Neutral'; tone = 'neu'; }
+    const top = [...title.hits, ...summary.hits]
+        .sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight)).slice(0, 4);
+    return { score: Number(score.toFixed(2)), label, tone, drivers: top };
+}
