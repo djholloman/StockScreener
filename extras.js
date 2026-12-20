@@ -456,7 +456,7 @@
         $('dcfFill').onclick = () => { fillDcfFcf(true); renderDCF(); };
     }
     function fillDcfFcf(force) {
-        const m = fundamentalsStore[$('dcfTicker').value], v = m && m.freeCashFlowPerShareTTM;
+        const v = derivedFCFPerShare($('dcfTicker').value);
         if (isNum(v) && (force || $('dcfFcf').value === '' || $('dcfFcf').dataset.auto === '1')) { $('dcfFcf').value = Number(v).toFixed(2); $('dcfFcf').dataset.auto = '1'; }
     }
     function renderDCF() {

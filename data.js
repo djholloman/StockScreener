@@ -451,8 +451,8 @@ const FUNDAMENTAL_CATEGORIES = {
         label: 'Cash Flow',
         note: 'Cash the business actually generates. Free cash flow funds dividends, buybacks, and growth without new borrowing.',
         metrics: [
-            { key: 'freeCashFlowTTM', label: 'Free Cash Flow (TTM)', fmt: 'musd', hint: 'high', tip: 'Operating cash flow - capital spending' },
-            { key: 'freeCashFlowPerShareTTM', label: 'FCF / Share', fmt: 'usd', hint: 'high', tip: 'Free cash flow per share' },
+            { key: 'freeCashFlowTTM', label: 'Free Cash Flow (TTM)', fmt: 'musd', hint: 'high', tip: 'Operating cash flow - capital spending. Calculated from market cap / (price-to-FCF) if not given directly', derived: true },
+            { key: 'freeCashFlowPerShareTTM', label: 'FCF / Share', fmt: 'usd', hint: 'high', tip: 'Free cash flow per share. Calculated as price / (price-to-FCF) if not given directly', derived: true },
             { key: 'cashFlowPerShareTTM', label: 'Cash Flow / Share', fmt: 'usd', hint: 'high', tip: 'Operating cash flow per share' },
             { key: 'fcfYield', label: 'FCF Yield', fmt: 'pct', hint: 'high', tip: 'Calculated: 1 / (P/FCF). Free cash flow relative to price', derived: true },
             { key: 'cashPerSharePerShareAnnual', label: 'Cash / Share', fmt: 'usd', hint: 'high', tip: 'Cash and equivalents per share' },

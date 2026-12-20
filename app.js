@@ -1586,11 +1586,48 @@ function renderNews(filterTicker = 'ALL') {
 /* ============================================================
    FUNDAMENTALS EXPLORER
    ============================================================ */
+function fundNum(v) {
+    return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null;
+}
+function fundFirst(m, keys) {
+    for (const k of keys) { const v = fundNum(m[k]); if (v !== null) return v; }
+    return null;
+}
+// Free cash flow in $ millions. Uses a direct Finnhub figure if present, otherwise derives it
+// from fields Finnhub reliably returns: marketCap / (price-to-FCF), or EV / (EV-to-FCF).
+function derivedFCFTotal(sym) {
+    const m = fundamentalsStore[sym];
+    if (!m) return null;
+    const direct = fundFirst(m, ['freeCashFlowTTM', 'freeCashFlowAnnual']);
+    if (direct !== null) return direct;
+    const mcap = fundNum(m.marketCapitalization), pf = fundFirst(m, ['pfcfShareTTM', 'pfcfShareAnnual']);
+    if (mcap !== null && mcap > 0 && pf !== null && pf !== 0) return mcap / pf;
+    const ev = fundNum(m.enterpriseValue), evf = fundFirst(m, ['currentEv/freeCashFlowTTM', 'currentEv/freeCashFlowAnnual']);
+    if (ev !== null && ev > 0 && evf !== null && evf !== 0) return ev / evf;
+    return null;
+}
+// Free cash flow per share: direct figure, else price / (price-to-FCF).
+function derivedFCFPerShare(sym) {
+    const m = fundamentalsStore[sym];
+    if (!m) return null;
+    const direct = fundFirst(m, ['freeCashFlowPerShareTTM', 'freeCashFlowPerShareAnnual']);
+    if (direct !== null) return direct;
+    const px = fundNum((quotesStore[sym] || {}).current_price), pf = fundFirst(m, ['pfcfShareTTM', 'pfcfShareAnnual']);
+    if (px !== null && px > 0 && pf !== null && pf !== 0) return px / pf;
+    const tot = derivedFCFTotal(sym), mcap = fundNum(m.marketCapitalization);
+    if (tot !== null && mcap !== null && mcap > 0 && px !== null && px > 0) return tot / (mcap / px);
+    return null;
+}
+
 function getFundValue(sym, metric) {
     const m = fundamentalsStore[sym];
     if (!m) return null;
     let v;
-    if (metric.key === 'fcfYield') {
+    if (metric.key === 'freeCashFlowTTM') {
+        v = derivedFCFTotal(sym);
+    } else if (metric.key === 'freeCashFlowPerShareTTM') {
+        v = derivedFCFPerShare(sym);
+    } else if (metric.key === 'fcfYield') {
         const pfcf = Number(m.pfcfShareTTM);
         v = pfcf > 0 ? 100 / pfcf : null;
     } else {
@@ -1602,12 +1639,14 @@ function getFundValue(sym, metric) {
 
 function formatFund(v, fmt) {
     if (v === null) return '—';
+    const sign = v < 0 ? '-' : '';
+    const a = Math.abs(v);
     switch (fmt) {
         case 'x': return `${v.toFixed(2)}x`;
         case 'pct': return `${v.toFixed(1)}%`;
-        case 'usd': return `$${v.toFixed(2)}`;
-        case 'musd': return Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}T`
-            : Math.abs(v) >= 1e3 ? `$${(v / 1e3).toFixed(1)}B` : `$${v.toFixed(0)}M`;
+        case 'usd': return `${sign}$${a.toFixed(2)}`;
+        case 'musd': return a >= 1e6 ? `${sign}$${(a / 1e6).toFixed(2)}T`
+            : a >= 1e3 ? `${sign}$${(a / 1e3).toFixed(1)}B` : `${sign}$${a.toFixed(0)}M`;
         default: return v.toFixed(2);
     }
 }
@@ -1660,6 +1699,15 @@ function renderFundamentals() {
                 <span class="fund-hint">${hint}</span>
             </div>`;
         }).join('');
+    }
+
+    // Field inspector: lists the cash-flow related fields Finnhub returned for this stock
+    const dbg = document.getElementById('fundDebugPre');
+    if (dbg) {
+        const m = fundamentalsStore[fundTicker];
+        dbg.textContent = m
+            ? Object.keys(m).filter(k => /cash|fcf|free|ev\/|pfcf|pcf|marketCap|enterprise/i.test(k)).sort().map(k => `${k}: ${m[k]}`).join('\n') || '(no matching fields returned)'
+            : 'No fundamentals loaded for this stock yet.';
     }
 
     // Metric dropdown for comparison
