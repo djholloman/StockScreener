@@ -1,5 +1,7 @@
 # Dashboard proxy
 
+# [EARLY ACCESS](https://djholloman.github.io/StockScreener/)
+
 Lets you publish the dashboard without exposing your API keys.
 
 ## Deploy (Render, free tier example)
