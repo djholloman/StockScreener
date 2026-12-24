@@ -16,20 +16,19 @@ let quotesStore = {};
 let historyStore = {};
 let dividendsStore = {};
 let fundamentalsStore = {};
-let fundamentalsSeries = {};
 let fundCategory = 'valuation';
 let fundMetricKey = null;
 let fundTicker = null;
 let newsStore = [...DEMO_NEWS];
 let indicesFullStore = {
-    dates: [...FALLBACK_INDICES_10Y.dates],
-    DOW: [...FALLBACK_INDICES_10Y.DOW],
-    Nasdaq: [...FALLBACK_INDICES_10Y.Nasdaq],
-    SP500: [...FALLBACK_INDICES_10Y.SP500],
+    dates: [],
+    DOW: [],
+    Nasdaq: [],
+    SP500: [],
     isReal: false,
-    sourceMode: 'simulated', // 'twelvedata' | 'finnhub' | 'hybrid' | 'simulated'
+    sourceMode: 'none', // 'twelvedata' | 'hybrid' | 'finnhub' (quotes only) | 'none'
     liveQuotes: null,
-    maxOutputsize: FALLBACK_INDICES_10Y.maxOutputsize
+    maxOutputsize: 0
 };
 let selectedTicker = watchlist[0].symbol;
 let indicesTimeframe = '1M';
@@ -256,16 +255,7 @@ document.addEventListener('DOMContentLoaded', () => {
         dividendsStore = {};
         fundamentalsStore = {};
         newsStore = [...DEMO_NEWS];
-        indicesFullStore = {
-            dates: [...FALLBACK_INDICES_10Y.dates],
-            DOW: [...FALLBACK_INDICES_10Y.DOW],
-            Nasdaq: [...FALLBACK_INDICES_10Y.Nasdaq],
-            SP500: [...FALLBACK_INDICES_10Y.SP500],
-            isReal: false,
-            sourceMode: 'simulated',
-            liveQuotes: null,
-            maxOutputsize: FALLBACK_INDICES_10Y.maxOutputsize
-        };
+        indicesFullStore = { dates: [], DOW: [], Nasdaq: [], SP500: [], isReal: false, sourceMode: 'none', liveQuotes: null, maxOutputsize: 0 };
         selectedTicker = watchlist[0].symbol;
         indicesTimeframe = '1M';
         priceTimeframe = '1Y';
@@ -692,7 +682,7 @@ async function fetchFinnhubDividendMetricForSymbol(symbol, apiKey, stats = null)
     }
     const payload = result.data;
     const m = payload?.metric || {};
-    if (Object.keys(m).length) { m.__fetchedAt = Date.now(); fundamentalsStore[symbol] = m; fundamentalsSeries[symbol] = (payload && payload.series && payload.series.annual) || null; }
+    if (Object.keys(m).length) { m.__fetchedAt = Date.now(); fundamentalsStore[symbol] = m; }
     const annualDiv = Number(m.dividendPerShareAnnual || m.dividendsPerShareTTM || 0);
     const payout = m.payoutRatioAnnual != null ? Number(m.payoutRatioAnnual) : (m.payoutRatioTTM != null ? Number(m.payoutRatioTTM) : null);
     const cagr5Y = m.dividendGrowthRate5Y != null ? Number(m.dividendGrowthRate5Y) : null;
@@ -908,25 +898,11 @@ async function syncMajorMarketIndices(finnhubKey, twelveKey, timeframe = '1M', o
         };
         if (stats) stats.indicesOk = true;
     } else if (liveIndexQuotes) {
-        const base = FALLBACK_INDICES_10Y;
-        const calibrate = (baseArr, q) => {
-            const lastBase = baseArr[baseArr.length - 1] || 100;
-            const prevBase = baseArr[baseArr.length - 2] || lastBase;
-            const scale = q.previous_close_price / prevBase;
-            const scaled = baseArr.map(v => Number((v * scale).toFixed(2)));
-            scaled[scaled.length - 1] = q.current_price;
-            return scaled;
-        };
-
+        // No history available: keep any real bars already loaded, just add today's quotes
         indicesFullStore = {
-            dates: [...base.dates],
-            DOW: calibrate(base.DOW, liveIndexQuotes.DOW),
-            Nasdaq: calibrate(base.Nasdaq, liveIndexQuotes.Nasdaq),
-            SP500: calibrate(base.SP500, liveIndexQuotes.SP500),
-            isReal: true,
-            sourceMode: 'finnhub',
+            ...indicesFullStore,
             liveQuotes: liveIndexQuotes,
-            maxOutputsize: base.maxOutputsize
+            sourceMode: indicesFullStore.isReal ? indicesFullStore.sourceMode : 'finnhub'
         };
         if (stats) stats.indicesOk = true;
     }
@@ -943,10 +919,10 @@ function updateIndicesSourceBadge() {
         badge.textContent = 'Live Market ETF Proxies (Twelve Data DIA, QQQ, SPY)';
         badge.className = 'badge live';
     } else if (indicesFullStore.sourceMode === 'finnhub') {
-        badge.textContent = 'Live Finnhub Quotes (DIA, QQQ, SPY) • Add Twelve Data Key for Full Multi-Year Candles';
+        badge.textContent = 'Finnhub Quotes Only (1 Day) • Twelve Data history not loaded';
         badge.className = 'badge live';
     } else {
-        badge.textContent = 'Simulated Placeholder • Connect Finnhub or Twelve Data Key for Real DIA/QQQ/SPY';
+        badge.textContent = 'No index history loaded • Add a Twelve Data key';
         badge.className = 'badge warning';
     }
 }
@@ -1132,8 +1108,19 @@ function renderIndicesChart() {
         slicedIndices = sliceIndicesByTimeframe(indicesFullStore, indicesTimeframe);
     }
 
+    // Don't draw a range we don't actually have the data for
+    const needed = TIMEFRAME_META[indicesTimeframe]?.outputsize || 25;
+    const hasRange = (indicesTimeframe === '1D' && indicesFullStore.liveQuotes)
+        || (indicesFullStore.isReal && indicesFullStore.maxOutputsize >= needed);
+
     const ctx = document.getElementById('indicesChart').getContext('2d');
     if (indicesChartInstance) indicesChartInstance.destroy();
+    indicesChartInstance = null;
+
+    const emptyMsg = document.getElementById('indicesEmptyMsg');
+    emptyMsg.hidden = Boolean(hasRange);
+    emptyMsg.textContent = hasRange ? '' : `No real ${tfLabel} history loaded. Add a Twelve Data key and click Sync. If you already have, wait a minute (free-tier limit) and reselect the timeframe.`;
+    if (!hasRange) return;
 
     indicesChartInstance = new Chart(ctx, {
         type: 'line',
@@ -1183,15 +1170,15 @@ function renderIndicesChart() {
             },
             scales: {
                 x: {
-                    ticks: { maxTicksLimit: 10, color: CT.muted },
+                    ticks: { maxTicksLimit: 10, color: '#64748b' },
                     grid: { display: false }
                 },
                 y: {
                     ticks: {
-                        color: CT.muted,
+                        color: '#64748b',
                         callback: (val) => `${val > 0 ? '+' : ''}${val}%`
                     },
-                    grid: { color: CT.grid }
+                    grid: { color: '#f1f5f9' }
                 }
             }
         }
@@ -1242,13 +1229,13 @@ function renderStockCharts(ticker) {
                 }
             },
             scales: {
-                x: { ticks: { maxTicksLimit: 8, color: CT.muted }, grid: { display: false } },
+                x: { ticks: { maxTicksLimit: 8, color: '#64748b' }, grid: { display: false } },
                 y: {
                     ticks: {
-                        color: CT.muted,
+                        color: '#64748b',
                         callback: (val) => `$${val}`
                     },
-                    grid: { color: CT.grid }
+                    grid: { color: '#f1f5f9' }
                 }
             }
         }
@@ -1282,13 +1269,13 @@ function renderStockCharts(ticker) {
                 }
             },
             scales: {
-                x: { ticks: { maxTicksLimit: 8, color: CT.muted }, grid: { display: false } },
+                x: { ticks: { maxTicksLimit: 8, color: '#64748b' }, grid: { display: false } },
                 y: {
                     ticks: {
-                        color: CT.muted,
+                        color: '#64748b',
                         callback: (val) => `${val}%`
                     },
-                    grid: { color: CT.grid }
+                    grid: { color: '#f1f5f9' }
                 }
             }
         }
@@ -1449,12 +1436,12 @@ function renderDividendYieldChart() {
                 }
             },
             scales: {
-                x: { grid: { display: false }, ticks: { color: CT.text, font: { weight: '600' } } },
+                x: { grid: { display: false }, ticks: { color: '#475569', font: { weight: '600' } } },
                 y: {
                     beginAtZero: true,
-                    grid: { color: CT.grid },
+                    grid: { color: '#f1f5f9' },
                     ticks: {
-                        color: CT.muted,
+                        color: '#64748b',
                         callback: (val) => `${val}%`
                     }
                 }
@@ -1548,12 +1535,9 @@ function renderNews(filterTicker = 'ALL') {
 
     filtered.forEach(article => {
         const sent = analyzeArticleSentiment(article);
-        const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-        const drivers = sent.reason
-            ? esc(sent.reason)
-            : sent.drivers.length
-                ? sent.drivers.map(d => `${d.term} (${d.weight > 0 ? '+' : ''}${d.weight})`).join(', ')
-                : 'no strong sentiment words found';
+        const drivers = sent.drivers.length
+            ? sent.drivers.map(d => `${d.term} (${d.weight > 0 ? '+' : ''}${d.weight})`).join(', ')
+            : 'no strong sentiment words found';
         const pos = Math.round((sent.score + 1) * 50);
         const card = document.createElement('article');
         card.className = 'news-card';
@@ -1568,11 +1552,11 @@ function renderNews(filterTicker = 'ALL') {
                 </h3>
                 <p class="news-summary">${article.summary}</p>
                 <div class="sentiment-row" title="Key words: ${drivers.replace(/"/g, '&quot;')}">
-                    <span class="sentiment-badge ${sent.tone}">${sent.label}${sent.ai ? ' · AI' : ''}</span>
+                    <span class="sentiment-badge ${sent.tone}">${sent.label}</span>
                     <span class="sentiment-score">${sent.score > 0 ? '+' : ''}${sent.score.toFixed(2)}</span>
                     <div class="sentiment-meter" aria-hidden="true"><span class="sentiment-marker" style="left:${pos}%"></span></div>
                 </div>
-                <div class="sentiment-drivers">${sent.ai ? 'AI rationale' : 'Drivers'}: ${drivers}</div>
+                <div class="sentiment-drivers">Drivers: ${drivers}</div>
             </div>
             <div class="news-footer">
                 Published: ${article.published_at_cdt}
@@ -1586,48 +1570,11 @@ function renderNews(filterTicker = 'ALL') {
 /* ============================================================
    FUNDAMENTALS EXPLORER
    ============================================================ */
-function fundNum(v) {
-    return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null;
-}
-function fundFirst(m, keys) {
-    for (const k of keys) { const v = fundNum(m[k]); if (v !== null) return v; }
-    return null;
-}
-// Free cash flow in $ millions. Uses a direct Finnhub figure if present, otherwise derives it
-// from fields Finnhub reliably returns: marketCap / (price-to-FCF), or EV / (EV-to-FCF).
-function derivedFCFTotal(sym) {
-    const m = fundamentalsStore[sym];
-    if (!m) return null;
-    const direct = fundFirst(m, ['freeCashFlowTTM', 'freeCashFlowAnnual']);
-    if (direct !== null) return direct;
-    const mcap = fundNum(m.marketCapitalization), pf = fundFirst(m, ['pfcfShareTTM', 'pfcfShareAnnual']);
-    if (mcap !== null && mcap > 0 && pf !== null && pf !== 0) return mcap / pf;
-    const ev = fundNum(m.enterpriseValue), evf = fundFirst(m, ['currentEv/freeCashFlowTTM', 'currentEv/freeCashFlowAnnual']);
-    if (ev !== null && ev > 0 && evf !== null && evf !== 0) return ev / evf;
-    return null;
-}
-// Free cash flow per share: direct figure, else price / (price-to-FCF).
-function derivedFCFPerShare(sym) {
-    const m = fundamentalsStore[sym];
-    if (!m) return null;
-    const direct = fundFirst(m, ['freeCashFlowPerShareTTM', 'freeCashFlowPerShareAnnual']);
-    if (direct !== null) return direct;
-    const px = fundNum((quotesStore[sym] || {}).current_price), pf = fundFirst(m, ['pfcfShareTTM', 'pfcfShareAnnual']);
-    if (px !== null && px > 0 && pf !== null && pf !== 0) return px / pf;
-    const tot = derivedFCFTotal(sym), mcap = fundNum(m.marketCapitalization);
-    if (tot !== null && mcap !== null && mcap > 0 && px !== null && px > 0) return tot / (mcap / px);
-    return null;
-}
-
 function getFundValue(sym, metric) {
     const m = fundamentalsStore[sym];
     if (!m) return null;
     let v;
-    if (metric.key === 'freeCashFlowTTM') {
-        v = derivedFCFTotal(sym);
-    } else if (metric.key === 'freeCashFlowPerShareTTM') {
-        v = derivedFCFPerShare(sym);
-    } else if (metric.key === 'fcfYield') {
+    if (metric.key === 'fcfYield') {
         const pfcf = Number(m.pfcfShareTTM);
         v = pfcf > 0 ? 100 / pfcf : null;
     } else {
@@ -1639,14 +1586,12 @@ function getFundValue(sym, metric) {
 
 function formatFund(v, fmt) {
     if (v === null) return '—';
-    const sign = v < 0 ? '-' : '';
-    const a = Math.abs(v);
     switch (fmt) {
         case 'x': return `${v.toFixed(2)}x`;
         case 'pct': return `${v.toFixed(1)}%`;
-        case 'usd': return `${sign}$${a.toFixed(2)}`;
-        case 'musd': return a >= 1e6 ? `${sign}$${(a / 1e6).toFixed(2)}T`
-            : a >= 1e3 ? `${sign}$${(a / 1e3).toFixed(1)}B` : `${sign}$${a.toFixed(0)}M`;
+        case 'usd': return `$${v.toFixed(2)}`;
+        case 'musd': return Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}T`
+            : Math.abs(v) >= 1e3 ? `$${(v / 1e3).toFixed(1)}B` : `$${v.toFixed(0)}M`;
         default: return v.toFixed(2);
     }
 }
@@ -1701,15 +1646,6 @@ function renderFundamentals() {
         }).join('');
     }
 
-    // Field inspector: lists the cash-flow related fields Finnhub returned for this stock
-    const dbg = document.getElementById('fundDebugPre');
-    if (dbg) {
-        const m = fundamentalsStore[fundTicker];
-        dbg.textContent = m
-            ? Object.keys(m).filter(k => /cash|fcf|free|ev\/|pfcf|pcf|marketCap|enterprise/i.test(k)).sort().map(k => `${k}: ${m[k]}`).join('\n') || '(no matching fields returned)'
-            : 'No fundamentals loaded for this stock yet.';
-    }
-
     // Metric dropdown for comparison
     if (!cat.metrics.some(m => m.key === fundMetricKey)) fundMetricKey = cat.metrics[0].key;
     metricSel.innerHTML = cat.metrics.map(m => `<option value="${m.key}">${m.label}</option>`).join('');
@@ -1744,14 +1680,14 @@ function renderFundCompare() {
             ctx.save();
             ctx.font = '600 12px sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillStyle = CT.ink;
+            ctx.fillStyle = '#0f172a';
             meta.data.forEach((bar, i) => {
                 const v = vals[i];
                 if (v === null) {
-                    ctx.fillStyle = CT.faint;
+                    ctx.fillStyle = '#94a3b8';
                     ctx.fillText('n/a', bar.x, chart.scales.y.getPixelForValue(0) - 6);
                 } else {
-                    ctx.fillStyle = CT.ink;
+                    ctx.fillStyle = '#0f172a';
                     const y = v >= 0 ? bar.y - 6 : bar.y + 14;
                     ctx.fillText(formatFund(v, mt.fmt), bar.x, y);
                 }
@@ -1778,15 +1714,15 @@ function renderFundCompare() {
             layout: { padding: { top: 18 } },
             plugins: {
                 legend: { display: false },
-                title: { display: true, text: `${mt.label} by Stock`, color: CT.ink, font: { size: 14, weight: '700' } },
+                title: { display: true, text: `${mt.label} by Stock`, color: '#0f172a', font: { size: 14, weight: '700' } },
                 tooltip: { callbacks: { label: c => `${mt.label}: ${formatFund(c.raw === undefined ? null : c.raw, mt.fmt)}` } }
             },
             scales: {
-                x: { grid: { display: false }, ticks: { color: CT.text, font: { weight: '600' } } },
+                x: { grid: { display: false }, ticks: { color: '#475569', font: { weight: '600' } } },
                 y: {
-                    grid: { color: CT.grid },
-                    ticks: { color: CT.muted },
-                    title: { display: true, text: unitLabel, color: CT.text, font: { weight: '600' } }
+                    grid: { color: '#f1f5f9' },
+                    ticks: { color: '#64748b' },
+                    title: { display: true, text: unitLabel, color: '#475569', font: { weight: '600' } }
                 }
             }
         }
@@ -1862,11 +1798,11 @@ function initCandlestickChart() {
     }
     candleChart = LightweightCharts.createChart(el, {
         autoSize: true,
-        layout: { background: { color: CT.surface }, textColor: CT.text },
-        grid: { vertLines: { color: CT.grid }, horzLines: { color: CT.grid } },
+        layout: { background: { color: '#ffffff' }, textColor: '#475569' },
+        grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-        rightPriceScale: { borderColor: CT.border },
-        timeScale: { borderColor: CT.border, rightOffset: 4 }
+        rightPriceScale: { borderColor: '#e2e8f0' },
+        timeScale: { borderColor: '#e2e8f0', rightOffset: 4 }
     });
     candleSeries = candleChart.addCandlestickSeries({
         upColor: '#16a34a', downColor: '#dc2626',
