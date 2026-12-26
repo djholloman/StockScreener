@@ -1601,11 +1601,31 @@ function derivedFCFPerShare(sym) {
         ?? divideByRatio(q && q.isLive ? q.current_price : null, m.pfcfShareTTM);
 }
 
+// Dividend yield in %. Finnhub does not fill the same field for every stock,
+// so try its yield fields first, then annual dividend / live price.
+function derivedDividendYield(sym) {
+    const m = fundamentalsStore[sym];
+    if (!m) return null;
+    const reported = finiteOrNull(m.dividendYieldIndicatedAnnual) ?? finiteOrNull(m.currentDividendYieldTTM);
+    if (reported !== null) return reported;
+
+    const q = quotesStore[sym];
+    const price = q && q.isLive ? finiteOrNull(q.current_price) : null;
+    const d = dividendsStore[sym];
+    const liveDividend = d && d.isLive ? finiteOrNull(d.annualDividend) : null;
+    const dps = finiteOrNull(m.dividendIndicatedAnnual)
+        ?? finiteOrNull(m.dividendPerShareTTM)
+        ?? finiteOrNull(m.dividendPerShareAnnual)
+        ?? liveDividend;
+    return dps === null || !price ? null : (dps / price) * 100;
+}
+
 function getFundValue(sym, metric) {
     const m = fundamentalsStore[sym];
     if (!m) return null;
     if (metric.key === 'freeCashFlowTTM') return derivedFCF(sym);
     if (metric.key === 'freeCashFlowPerShareTTM') return derivedFCFPerShare(sym);
+    if (metric.key === 'dividendYieldIndicatedAnnual') return derivedDividendYield(sym);
     if (metric.key === 'fcfYield') {
         const pfcf = Number(m.pfcfShareTTM);
         return pfcf > 0 ? 100 / pfcf : null;
