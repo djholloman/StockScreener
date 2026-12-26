@@ -1570,18 +1570,47 @@ function renderNews(filterTicker = 'ALL') {
 /* ============================================================
    FUNDAMENTALS EXPLORER
    ============================================================ */
+// Finnhub's /stock/metric usually has no absolute FCF or FCF per share,
+// so both are derived from its price-to-FCF ratio when not supplied.
+function finiteOrNull(v) {
+    return v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
+}
+
+// total / ratio, or null when either is missing or the ratio is zero
+function divideByRatio(total, ratio) {
+    const t = finiteOrNull(total);
+    const r = finiteOrNull(ratio);
+    return t === null || r === null || r === 0 ? null : t / r;
+}
+
+// Free cash flow in $ millions (market cap is reported in millions)
+function derivedFCF(sym) {
+    const m = fundamentalsStore[sym];
+    if (!m) return null;
+    return finiteOrNull(m.freeCashFlowTTM)
+        ?? divideByRatio(m.marketCapitalization, m.pfcfShareTTM)
+        ?? divideByRatio(m.enterpriseValue, m['currentEv/freeCashFlowTTM']);
+}
+
+// FCF per share in $. Only a live quote is used, never the placeholder prices.
+function derivedFCFPerShare(sym) {
+    const m = fundamentalsStore[sym];
+    if (!m) return null;
+    const q = quotesStore[sym];
+    return finiteOrNull(m.freeCashFlowPerShareTTM)
+        ?? divideByRatio(q && q.isLive ? q.current_price : null, m.pfcfShareTTM);
+}
+
 function getFundValue(sym, metric) {
     const m = fundamentalsStore[sym];
     if (!m) return null;
-    let v;
+    if (metric.key === 'freeCashFlowTTM') return derivedFCF(sym);
+    if (metric.key === 'freeCashFlowPerShareTTM') return derivedFCFPerShare(sym);
     if (metric.key === 'fcfYield') {
         const pfcf = Number(m.pfcfShareTTM);
-        v = pfcf > 0 ? 100 / pfcf : null;
-    } else {
-        v = m[metric.key];
+        return pfcf > 0 ? 100 / pfcf : null;
     }
-    if (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) return null;
-    return Number(v);
+    return finiteOrNull(m[metric.key]);
 }
 
 function formatFund(v, fmt) {
