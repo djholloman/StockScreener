@@ -33,7 +33,7 @@ const DEMO_QUOTES_MAP = {
 const DEMO_DIVIDENDS_MAP = {
     AAPL:  { symbol: 'AAPL',  paysDividend: true,  annualDividend: 1.04, frequency: 'Quarterly',   exDivDate: '2026-11-09', payDate: '2026-11-12', payoutRatio: 14.8, cagr5Y: 4.5,  isLive: false },
     MSFT:  { symbol: 'MSFT',  paysDividend: true,  annualDividend: 3.32, frequency: 'Quarterly',   exDivDate: '2026-11-19', payDate: '2026-12-10', payoutRatio: 24.6, cagr5Y: 10.2, isLive: false },
-    NVDA:  { symbol: 'NVDA',  paysDividend: true,  annualDividend: 0.04, frequency: 'Quarterly',   exDivDate: '2026-12-04', payDate: '2026-12-26', payoutRatio: 1.2,  cagr5Y: 14.9, isLive: false },
+    NVDA:  { symbol: 'NVDA',  paysDividend: true,  annualDividend: 1.00, frequency: 'Quarterly',   exDivDate: '2026-12-04', payDate: '2026-12-26', payoutRatio: 1.2,  cagr5Y: 14.9, isLive: false },
     GOOGL: { symbol: 'GOOGL', paysDividend: true,  annualDividend: 0.84, frequency: 'Quarterly',   exDivDate: '2026-12-07', payDate: '2026-12-14', payoutRatio: 9.4,  cagr5Y: null, isLive: false },
     META:  { symbol: 'META',  paysDividend: true,  annualDividend: 2.10, frequency: 'Quarterly',   exDivDate: '2026-12-15', payDate: '2026-12-29', payoutRatio: 8.7,  cagr5Y: null, isLive: false },
     DIS:   { symbol: 'DIS',   paysDividend: true,  annualDividend: 1.00, frequency: 'Semi-Annual', exDivDate: '2026-12-16', payDate: '2027-01-15', payoutRatio: 19.5, cagr5Y: null, isLive: false },
@@ -456,7 +456,7 @@ const FUNDAMENTAL_CATEGORIES = {
             { key: 'cashFlowPerShareTTM', label: 'Cash Flow / Share', fmt: 'usd', hint: 'high', tip: 'Operating cash flow per share' },
             { key: 'fcfYield', label: 'FCF Yield', fmt: 'pct', hint: 'high', tip: 'Calculated: 1 / (P/FCF). Free cash flow relative to price', derived: true },
             { key: 'cashPerSharePerShareAnnual', label: 'Cash / Share', fmt: 'usd', hint: 'high', tip: 'Cash and equivalents per share' },
-            { key: 'dividendYieldIndicatedAnnual', label: 'Dividend Yield', fmt: 'pct', hint: null, tip: 'Indicated annual dividend / price' }
+            { key: 'dividendYieldIndicatedAnnual', label: 'Dividend Yield', fmt: 'pct2', hint: null, tip: 'Indicated annual dividend / price' }
         ]
     },
     growth: {

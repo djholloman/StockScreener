@@ -683,7 +683,8 @@ async function fetchFinnhubDividendMetricForSymbol(symbol, apiKey, stats = null)
     const payload = result.data;
     const m = payload?.metric || {};
     if (Object.keys(m).length) { m.__fetchedAt = Date.now(); fundamentalsStore[symbol] = m; }
-    const annualDiv = Number(m.dividendPerShareAnnual || m.dividendsPerShareTTM || 0);
+    // Forward rate first. The fiscal-year figure goes last because it lags dividend changes.
+    const annualDiv = Number(m.dividendIndicatedAnnual || m.dividendPerShareTTM || m.dividendPerShareAnnual || 0);
     const payout = m.payoutRatioAnnual != null ? Number(m.payoutRatioAnnual) : (m.payoutRatioTTM != null ? Number(m.payoutRatioTTM) : null);
     const cagr5Y = m.dividendGrowthRate5Y != null ? Number(m.dividendGrowthRate5Y) : null;
 
@@ -698,7 +699,10 @@ async function fetchFinnhubDividendMetricForSymbol(symbol, apiKey, stats = null)
         cagr5Y: null
     };
 
-    if (annualDiv > 0) {
+    // A rate built from actual payments (Twelve Data) is not overwritten
+    if (existing.fromPayments) {
+        dividendsStore[symbol] = { ...existing, payoutRatio: payout ?? existing.payoutRatio, cagr5Y: cagr5Y ?? existing.cagr5Y };
+    } else if (annualDiv > 0) {
         dividendsStore[symbol] = {
             ...existing,
             symbol,
@@ -744,12 +748,21 @@ async function fetchTwelveDataDividendsForSymbol(symbol, apiKey, stats = null) {
         else if (divs.length === 2) freq = 'Semi-Annual';
         else if (divs.length >= 10) freq = 'Monthly';
 
+        // Indicated annual rate: latest payment x payments per year.
+        // An unusually large latest payment is treated as a special dividend.
+        const perYear = { Annual: 1, 'Semi-Annual': 2, Quarterly: 4, Monthly: 12 }[freq];
+        const amounts = divs.map(d => Number(d.amount || 0)).sort((a, b) => a - b);
+        const median = amounts[Math.floor(amounts.length / 2)];
+        const last = Number(latest.amount || 0);
+        const regular = median > 0 && last > 3 * median ? median : last;
+
         const existing = dividendsStore[symbol] || {};
         dividendsStore[symbol] = {
             ...existing,
             symbol,
             paysDividend: total1Y > 0,
-            annualDividend: Number(total1Y.toFixed(2)),
+            annualDividend: Number((regular * perYear).toFixed(2)),
+            fromPayments: true,
             frequency: freq,
             exDivDate: latest.ex_date || existing.exDivDate || '—',
             payDate: latest.payment_date || existing.payDate || '—',
@@ -1601,23 +1614,18 @@ function derivedFCFPerShare(sym) {
         ?? divideByRatio(q && q.isLive ? q.current_price : null, m.pfcfShareTTM);
 }
 
-// Dividend yield in %. Finnhub does not fill the same field for every stock,
-// so try its yield fields first, then annual dividend / live price.
+// Dividend yield in %: annual dividend / live price, else Finnhub's reported yield.
 function derivedDividendYield(sym) {
     const m = fundamentalsStore[sym];
     if (!m) return null;
-    const reported = finiteOrNull(m.dividendYieldIndicatedAnnual) ?? finiteOrNull(m.currentDividendYieldTTM);
-    if (reported !== null) return reported;
-
     const q = quotesStore[sym];
     const price = q && q.isLive ? finiteOrNull(q.current_price) : null;
     const d = dividendsStore[sym];
-    const liveDividend = d && d.isLive ? finiteOrNull(d.annualDividend) : null;
-    const dps = finiteOrNull(m.dividendIndicatedAnnual)
-        ?? finiteOrNull(m.dividendPerShareTTM)
-        ?? finiteOrNull(m.dividendPerShareAnnual)
-        ?? liveDividend;
-    return dps === null || !price ? null : (dps / price) * 100;
+    // Same dividend and price as the Dividend Schedule table
+    if (d && d.isLive && price) {
+        return d.paysDividend ? (d.annualDividend / price) * 100 : 0;
+    }
+    return finiteOrNull(m.dividendYieldIndicatedAnnual) ?? finiteOrNull(m.currentDividendYieldTTM);
 }
 
 function getFundValue(sym, metric) {
@@ -1637,6 +1645,7 @@ function formatFund(v, fmt) {
     if (v === null) return '—';
     switch (fmt) {
         case 'x': return `${v.toFixed(2)}x`;
+        case 'pct2': return `${v.toFixed(2)}%`;
         case 'pct': return `${v.toFixed(1)}%`;
         case 'usd': return `$${v.toFixed(2)}`;
         case 'musd': return Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(2)}T`
@@ -1716,7 +1725,7 @@ function renderFundCompare() {
     document.getElementById('fundCompareSubtitle').textContent =
         `${mt.tip}. ${mt.hint === 'high' ? 'Higher is generally better.' : mt.hint === 'low' ? 'Lower is generally better.' : 'Interpret in context.'}`;
 
-    const unitLabel = { x: 'Multiple (x)', pct: 'Percent (%)', usd: 'US dollars ($)', musd: '$ millions', num: 'Value' }[mt.fmt];
+    const unitLabel = { x: 'Multiple (x)', pct: 'Percent (%)', pct2: 'Percent (%)', usd: 'US dollars ($)', musd: '$ millions', num: 'Value' }[mt.fmt];
     const syms = watchlist.map(w => w.symbol);
     const vals = syms.map(sym => getFundValue(sym, mt));
 
